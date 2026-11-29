@@ -47,7 +47,10 @@ Games (away @ home, kickoff date):
 
 For EVERY team listed, search recent news (team sites, ESPN, NFL.com, AP, beat
 writers, injury reports) for who is expected to start at QB in that game.
-Use only reports dated before kickoff; prefer the newest. Do not guess from
+Use only reports dated before kickoff; prefer the newest. Cite a news report
+(team site, AP, ESPN, NFL.com, a beat writer, the official inactives list), not
+a betting, odds or prediction site. A team's own announcement or the game-day
+inactives list counts as "confirmed". Do not guess from
 memory: if nothing recent says who starts, say "unclear" and give last game's
 starter if you can find it.
 
