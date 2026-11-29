@@ -150,7 +150,36 @@ load_w2_predictions <- function(con, path = "config/w2_predictions.csv") {
                                 "numeric", "numeric", "numeric", "character", "character"))
   dbWriteTable(con, "raw_w2_predictions", w2, overwrite = TRUE)
   message("raw_w2_predictions: ", nrow(w2), " games")
+  # Backfill (config/w2_backfill.csv): W2 run after the fact for weeks with no
+  # live run, for the backfilled star-pick record only.
+  bf <- read.csv("config/w2_backfill.csv", na.strings = "", comment.char = "#",
+                 colClasses = c("integer", "integer", "character", "character", "character",
+                                "numeric", "numeric", "numeric", "character", "character"))
+  dbWriteTable(con, "raw_w2_backfill", bf, overwrite = TRUE)
+  message("raw_w2_backfill: ", nrow(bf), " games")
   invisible(w2)
+}
+
+# Player prop lines (config/prop_lines.csv), pulled on the laptop by
+# _tools/props_to_csv.py. Header-only until the first pull: an empty table.
+load_prop_lines <- function(con, path = "config/prop_lines.csv") {
+  props <- read.csv(path, na.strings = "", comment.char = "#",
+                    colClasses = c("integer", "integer", "character", "character", "character",
+                                   "numeric", "integer", "character"))
+  dbWriteTable(con, "raw_prop_lines", props, overwrite = TRUE)
+  message("raw_prop_lines: ", nrow(props), " lines")
+  invisible(props)
+}
+
+# Expected starting QBs from the laptop's news check (config/qb_starters.csv,
+# _tools/qb_news.py). Header-only until the first check: an empty table.
+load_qb_starters <- function(con, path = "config/qb_starters.csv") {
+  qb <- read.csv(path, na.strings = "", comment.char = "#",
+                 colClasses = c("integer", "integer", "character", "character", "character",
+                                "character", "character", "character"))
+  dbWriteTable(con, "raw_qb_starters", qb, overwrite = TRUE)
+  message("raw_qb_starters: ", nrow(qb), " team-weeks")
+  invisible(qb)
 }
 
 # Gamebook kickoff weather for 2017-2023, the seasons load_raw_data() doesn't
@@ -390,6 +419,19 @@ export_site_data <- function(con, season, week, focal_team, site_dir = "site") {
   freeze_started_games(con, season, week, path, before)
   run_sql_template(con, "sql/export/site_index.sql", dir = normalizePath(data_dir))
   message("exported ", path)
+  export_private_stars(con, season, week)
+  invisible(path)
+}
+
+# Star picks and prop leans stay off the live page while they are tested
+# (_shared/definitions.md, "Pick stars"): written to records/, outside site/.
+RECORDS_DIR <- "records"
+export_private_stars <- function(con, season, week, records_dir = RECORDS_DIR) {
+  dir.create(records_dir, showWarnings = FALSE, recursive = TRUE)
+  path <- file.path(normalizePath(records_dir), sprintf("stars-%d-week%02d.json", as.integer(season), as.integer(week)))
+  run_sql_template(con, "sql/export/private_stars.sql", season = as.integer(season),
+                   week = as.integer(week), path = path, updated = updated_stamp())
+  message("exported ", path, " (not published)")
   invisible(path)
 }
 
@@ -430,10 +472,16 @@ freeze_started_games <- function(con, season, week, path, before) {
 # before game day, and a locked row is never rewritten, so a later run (or a
 # model change) can't change a call after the fact. Results and grades are
 # filled in from the schedule on every run.
-export_predictions <- function(con, season, week, run_date, site_dir = "site") {
+export_predictions <- function(con, season, week, run_date, site_dir = "site", records_dir = RECORDS_DIR) {
   data_dir <- file.path(site_dir, "data")
   dir.create(data_dir, showWarnings = FALSE, recursive = TRUE)
-  path <- file.path(normalizePath(data_dir), sprintf("predictions-%d.json", as.integer(season)))
+  dir.create(records_dir, showWarnings = FALSE, recursive = TRUE)
+  public_path <- file.path(normalizePath(data_dir), sprintf("predictions-%d.json", as.integer(season)))
+  # The full file, star picks included, is kept in records/ (not published) and
+  # is the lock source; the site gets it without the star fields. Before the
+  # first private copy exists, the site's file is the lock source.
+  path <- file.path(normalizePath(records_dir), sprintf("predictions-%d.json", as.integer(season)))
+  if (!file.exists(path) && file.exists(public_path)) file.copy(public_path, path)
   if (file.exists(path)) {
     dbExecute(con, sprintf("CREATE OR REPLACE TABLE raw_prediction_locks AS
       SELECT game_id, model_home_win, market_home_win, home_line, total_line, model_version, locked_at
@@ -444,21 +492,34 @@ export_predictions <- function(con, season, week, run_date, site_dir = "site") {
   }
   # W2's calls are locked the same way, on their own clock (W2 arrived after
   # Elo's week 11 calls were locked). Files written before W2 have no w2 fields.
+  # The star picks (39_pick_stars.sql) ride along; files written before them have none.
   dbExecute(con, "CREATE OR REPLACE TABLE raw_w2_locks (game_id VARCHAR, w2_home_win DOUBLE,
-    w2_home_margin DOUBLE, w2_total DOUBLE, w2_fit_run_id VARCHAR, w2_locked_at VARCHAR)")
+    w2_home_margin DOUBLE, w2_total DOUBLE, w2_fit_run_id VARCHAR, w2_locked_at VARCHAR,
+    w2_ml_pick VARCHAR, w2_ml_price DOUBLE, w2_ml_chance DOUBLE, w2_ml_stars INTEGER,
+    w2_total_pick VARCHAR, w2_total_line DOUBLE, w2_total_stars INTEGER)")
   if (file.exists(path)) {
     has_w2 <- tryCatch(nrow(dbGetQuery(con, sprintf("SELECT 1 FROM (SELECT unnest(games) AS g FROM read_json('%s'))
       WHERE g.w2_home_win IS NOT NULL LIMIT 1", path))) > 0, error = function(e) FALSE)
-    if (has_w2) dbExecute(con, sprintf("INSERT INTO raw_w2_locks
-      SELECT game_id, w2_home_win, w2_home_margin, w2_total, w2_fit_run_id, w2_locked_at
+    if (has_w2) dbExecute(con, sprintf("INSERT INTO raw_w2_locks BY NAME
+      SELECT COLUMNS(lambda c: c IN ('game_id', 'w2_home_win', 'w2_home_margin', 'w2_total', 'w2_fit_run_id',
+                                'w2_locked_at', 'w2_ml_pick', 'w2_ml_price', 'w2_ml_chance', 'w2_ml_stars',
+                                'w2_total_pick', 'w2_total_line', 'w2_total_stars'))
       FROM (SELECT unnest(games, recursive := true) FROM read_json('%s'))
       WHERE w2_home_win IS NOT NULL", path))
   }
   run_sql_template(con, "sql/export/site_predictions.sql", season = as.integer(season),
                    week = as.integer(week), run_date = format(as.Date(run_date)), path = path,
                    lock_before = lock_before(run_date), updated = updated_stamp())
-  message("exported ", path)
-  invisible(path)
+  message("exported ", path, " (not published)")
+  # Public copy: no star fields, no backfilled star record.
+  full <- jsonlite::fromJSON(path, simplifyVector = FALSE)
+  full$backfill <- NULL
+  star_fields <- c("w2_ml_pick", "w2_ml_price", "w2_ml_chance", "w2_ml_stars", "w2_ml_result",
+                   "w2_total_pick", "w2_total_line", "w2_total_stars", "w2_total_result")
+  full$games <- lapply(full$games, function(g) g[setdiff(names(g), star_fields)])
+  writeLines(jsonlite::toJSON(full, auto_unbox = TRUE, null = "null", na = "null", digits = NA), public_path)
+  message("exported ", public_path)
+  invisible(public_path)
 }
 
 # A game is locked only if it has not kicked off yet. Kickoff times are US

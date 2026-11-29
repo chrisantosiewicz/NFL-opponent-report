@@ -73,7 +73,7 @@ COPY (
                       w2_run_at: w.w2_run_at}
                      ORDER BY p.gameday, p.game_id)
          FROM game_predictions p
-         LEFT JOIN w2_predictions w USING (game_id)
+         LEFT JOIN (SELECT * FROM w2_predictions WHERE NOT is_backfill) w USING (game_id)
          WHERE p.season = {{season}} AND p.week = {{week}})   AS lines,
 
         -- Records against past closing lines, every team, both windows
