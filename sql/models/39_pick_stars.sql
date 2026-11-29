@@ -1,31 +1,32 @@
 -- pick_stars: W2's moneyline pick and its total pick for every game it has
 -- run, for the Predictions tab. Two rows per game: market = 'moneyline' (the
--- team we think wins) and 'total' (over or under). Stars (1-5) say how likely
--- the pick is to hit. Rules and the tests behind them: _shared/definitions.md,
--- "Pick stars".
+-- team we think wins) and 'total' (over or under). Stars (1-5) blend the edge
+-- against the price with the chance the pick hits. Rules and the tests behind
+-- them: _shared/definitions.md, "Pick stars" (changed Nov 29, 2026; backtest in
+-- the project's research/star-blend/).
 --
--- Moneyline: hit chance = the average of W2's win chance and the market's
--- (moneylines with the bookmaker's margin removed). W2 alone was less
--- accurate than the market in 2026 (Brier 0.230 vs 0.210); the average was in
--- between (0.216) and its bands held up: 60-67% won 71%, 67-75% won 76%.
--- Stars by hit chance: under 60% 1, 60-67% 2, 67-75% 3, 75-83% 4, 83%+ 5.
---
--- Total: points from W2's total vs the line, then stars = 1 + points (1 to 5):
---   gap      0..3  |W2 total - line|: under 6 = 0, 6-9 = 2, 9+ = 3. W2's
---                  2019-2024 out-of-fold totals hit 48-56% under 6 points
---                  off (no trend), 58.0% at 6+ (94-68), 12-5 at 9+.
---   support  0..1  wind or rain in the forecast backs an under (15+ mph
---                  wind: unders 54.3% in 2019-2024, 117 games).
---   risk    -1..0  an upcoming outdoor game with no forecast yet (games
---                  already played have no saved forecast, so no penalty), or
---                  an over in wind or rain.
--- hit_chance for a total is the backtest's rate for its gap band (shrunk
--- toward 50% for the small 9+ band): 51%, 57%, 62%.
+-- hit_chance  moneyline: the average of W2's win chance and the market's
+--             (no-vig). Total: the 2019-2024 rate for W2's gap band (under 6
+--             points off 51%, 6-9 57%, 9+ 62%).
+-- break_even  the chance the price needs (vig included): moneyline from the
+--             picked team's moneyline, total from the over/under odds in the
+--             schedule (-110 when missing).
+-- edge        hit_chance - break_even.
+-- Points (only when edge > 0; otherwise the pick is 1 star):
+--   edge_pts   0..3  edge under 2 points = 1, 2-5 = 2, 5+ = 3
+--   hit_pts    0..2  hit chance 65%+ = 1, 80%+ = 2
+--   support    0..1  total under with 15+ mph wind or rain, outdoor roof only
+--   risk      -1..0  total: an upcoming outdoor game with no forecast yet, or an
+--                    over in wind or rain (outdoor only)
+-- stars = 1 + edge_pts + hit_pts + support + risk, 1 to 5.
+-- Gates (always 1 star): no positive edge; a starting QB out for either team
+-- (W2 doesn't price QB injuries: 2019-2026, W2's moneyline side 5+ points off
+-- the market with a new starting QB on either team won 26%, ROI -23%).
+-- A retractable roof gets no weather points (the schedule often leaves the
+-- roof unset; game_weather calls that 'retractable').
 --
 -- Matchup reasons (shown, not scored): each team's offense and defense rank
 -- in EPA per play this season before the game (defense 1 = allows the least).
--- In 2024-2026, points scored and allowed against the opponent did not beat
--- the total line (49% when furthest off), so they don't move the stars.
 -- is_backfill: W2 was run after the fact (config/w2_backfill.csv); such rows
 -- feed only the backfilled record in predictions-<season>.json.
 
@@ -34,9 +35,12 @@ WITH g AS (
     SELECT p.season, p.week, p.gameday, p.game_id, p.home_team, p.away_team,
            p.total_line, p.home_moneyline, p.away_moneyline, p.market_home_win,
            w.w2_home_win, w.w2_total - p.total_line AS total_gap,
-           w.w2_home_margin, w.w2_total, w.is_backfill, COALESCE(p.is_complete, FALSE) AS is_complete
+           w.w2_home_margin, w.w2_total, w.is_backfill, COALESCE(p.is_complete, FALSE) AS is_complete,
+           COALESCE(TRY_CAST(s.over_odds AS DOUBLE), -110) AS over_odds,
+           COALESCE(TRY_CAST(s.under_odds AS DOUBLE), -110) AS under_odds
     FROM game_predictions p
     JOIN w2_predictions w USING (game_id)
+    LEFT JOIN raw_schedules s USING (game_id)
     WHERE p.total_line IS NOT NULL AND p.market_home_win IS NOT NULL
 ),
 
@@ -74,7 +78,9 @@ picks AS (
     UNION ALL
     SELECT season, week, gameday, game_id, home_team, away_team, 'total',
            NULL, CASE WHEN total_gap >= 0 THEN 'over' ELSE 'under' END,
-           total_line, NULL, NULL, NULL,
+           total_line,
+           CASE WHEN abs(total_gap) < 6 THEN 0.51 WHEN abs(total_gap) < 9 THEN 0.57 ELSE 0.62 END,
+           NULL, NULL,
            abs(total_gap), w2_home_margin, w2_total, is_backfill, is_complete
     FROM g
 ),
@@ -86,27 +92,43 @@ inj AS (
     GROUP BY ALL
 ),
 
+priced AS (
+    SELECT p.*,
+        CASE WHEN p.market = 'moneyline' THEN p.pick_line
+             WHEN p.pick_total = 'over' THEN g.over_odds ELSE g.under_odds END AS price,
+        CASE WHEN price < 0 THEN -price / (100.0 - price) ELSE 100.0 / (price + 100.0) END AS break_even,
+        p.hit_chance - break_even AS edge
+    FROM picks p
+    JOIN g USING (game_id)
+),
+
 parts AS (
     SELECT p.*,
         CASE WHEN market = 'total' THEN CASE WHEN gap < 6 THEN 0 WHEN gap < 9 THEN 2 ELSE 3 END END AS gap_pts,
-        (market = 'total' AND pick_total = 'under' AND COALESCE(wx.is_windy OR wx.is_wet, FALSE)) AS s_weather,
-        (market = 'total' AND NOT p.is_complete AND wx.game_id IS NOT NULL AND NOT wx.is_neutral AND wx.temp_f IS NULL) AS r_no_forecast,
-        (market = 'total' AND pick_total = 'over' AND COALESCE(wx.is_windy OR wx.is_wet, FALSE))   AS r_weather,
-        (market = 'moneyline' AND COALESCE(i.qb_out, FALSE))                                       AS r_qb,
+        CASE WHEN edge IS NULL OR edge <= 0 THEN 0 WHEN edge < 0.02 THEN 1 WHEN edge < 0.05 THEN 2 ELSE 3 END AS edge_pts,
+        CASE WHEN edge > 0 THEN CAST(hit_chance >= 0.65 AS INTEGER) + CAST(hit_chance >= 0.80 AS INTEGER) ELSE 0 END AS hit_pts,
+        COALESCE(wx.roof_class = 'outdoor', FALSE) AS is_outdoor,
+        (market = 'total' AND pick_total = 'under' AND is_outdoor AND COALESCE(wx.is_windy OR wx.is_wet, FALSE)) AS s_weather,
+        (market = 'total' AND NOT p.is_complete AND is_outdoor AND wx.temp_f IS NULL)               AS r_no_forecast,
+        (market = 'total' AND pick_total = 'over' AND is_outdoor AND COALESCE(wx.is_windy OR wx.is_wet, FALSE)) AS r_weather,
+        (COALESCE(ih.qb_out, FALSE) OR COALESCE(ia.qb_out, FALSE))                                  AS r_qb,
+        CASE WHEN COALESCE(ih.qb_out, FALSE) AND COALESCE(ia.qb_out, FALSE) THEN p.home_team || ' and ' || p.away_team
+             WHEN COALESCE(ih.qb_out, FALSE) THEN p.home_team WHEN COALESCE(ia.qb_out, FALSE) THEN p.away_team END AS qb_out_teams,
         rh.off_rank AS home_off_rank, rh.def_rank AS home_def_rank,
         ra.off_rank AS away_off_rank, ra.def_rank AS away_def_rank
-    FROM picks p
+    FROM priced p
     LEFT JOIN game_weather wx ON wx.game_id = p.game_id
-    LEFT JOIN inj i ON i.season = p.season AND i.week = p.week AND i.team = p.pick_team
+    LEFT JOIN inj ih ON ih.season = p.season AND ih.week = p.week AND ih.team = p.home_team
+    LEFT JOIN inj ia ON ia.season = p.season AND ia.week = p.week AND ia.team = p.away_team
     LEFT JOIN ranks rh ON rh.season = p.season AND rh.week = p.week AND rh.team = p.home_team
     LEFT JOIN ranks ra ON ra.season = p.season AND ra.week = p.week AND ra.team = p.away_team
 ),
 
 scored AS (
     SELECT *,
-        CASE WHEN market = 'total' THEN CAST(COALESCE(s_weather, FALSE) AS INTEGER) END AS support_pts,
-        CASE WHEN market = 'total' THEN -least(CAST(COALESCE(r_no_forecast, FALSE) AS INTEGER)
-                                               + CAST(COALESCE(r_weather, FALSE) AS INTEGER), 1) END AS risk_pts,
+        CASE WHEN edge > 0 THEN CAST(COALESCE(s_weather, FALSE) AS INTEGER) ELSE 0 END AS support_pts,
+        CASE WHEN edge > 0 THEN -least(CAST(COALESCE(r_no_forecast, FALSE) AS INTEGER)
+                                       + CAST(COALESCE(r_weather, FALSE) AS INTEGER), 1) ELSE 0 END AS risk_pts,
         CASE WHEN market = 'moneyline' THEN pick_team ELSE home_team END AS t1,
         CASE WHEN market = 'moneyline' THEN CASE WHEN pick_team = home_team THEN away_team ELSE home_team END ELSE away_team END AS t2
     FROM parts
@@ -114,11 +136,9 @@ scored AS (
 
 final AS (
     SELECT *,
-        CASE WHEN market = 'total' THEN gap_pts + support_pts + risk_pts END AS points,
-        CASE WHEN market = 'moneyline' THEN
-                 CASE WHEN round(hit_chance, 3) < 0.60 THEN 1 WHEN round(hit_chance, 3) < 0.67 THEN 2
-                      WHEN round(hit_chance, 3) < 0.75 THEN 3 WHEN round(hit_chance, 3) < 0.83 THEN 4 ELSE 5 END
-             ELSE least(greatest(1 + gap_pts + support_pts + risk_pts, 1), 5) END AS stars,
+        edge_pts + hit_pts + support_pts + risk_pts AS points,
+        CASE WHEN edge IS NULL OR edge <= 0 OR r_qb THEN 1
+             ELSE least(greatest(1 + edge_pts + hit_pts + support_pts + risk_pts, 1), 5) END AS stars,
         CASE WHEN t1 = home_team THEN home_off_rank ELSE away_off_rank END AS t1_off, CASE WHEN t1 = home_team THEN home_def_rank ELSE away_def_rank END AS t1_def,
         CASE WHEN t2 = home_team THEN home_off_rank ELSE away_off_rank END AS t2_off, CASE WHEN t2 = home_team THEN home_def_rank ELSE away_def_rank END AS t2_def
     FROM scored
@@ -130,11 +150,10 @@ SELECT
     CASE WHEN market = 'moneyline'
          THEN pick_team || ' to win' || COALESCE(' (' || CASE WHEN pick_line > 0 THEN '+' ELSE '' END || CAST(CAST(pick_line AS INTEGER) AS VARCHAR) || ')', '')
          ELSE CASE pick_total WHEN 'over' THEN 'Over ' ELSE 'Under ' END || CAST(pick_line AS VARCHAR) END AS pick_label,
-    round(CASE WHEN market = 'moneyline' THEN hit_chance
-               ELSE CASE WHEN gap < 6 THEN 0.51 WHEN gap < 9 THEN 0.57 ELSE 0.62 END END, 3) AS hit_chance,
+    round(hit_chance, 3) AS hit_chance, price, round(break_even, 3) AS break_even, round(edge, 3) AS edge,
     round(w2_chance, 3) AS w2_chance, round(market_chance, 3) AS market_chance,
     round(gap, 1) AS gap, w2_home_margin, w2_total,
-    gap_pts, support_pts, risk_pts, points, stars,
+    gap_pts, edge_pts, hit_pts, support_pts, risk_pts, points, stars,
     list_filter([
         CASE WHEN market = 'moneyline'
              THEN 'Wins about ' || CAST(round(100 * hit_chance) AS INTEGER) || '% (W2 ' || CAST(round(100 * w2_chance) AS INTEGER)
@@ -146,7 +165,9 @@ SELECT
              WHEN market = 'total' AND t1_off IS NOT NULL AND t2_off IS NOT NULL
              THEN 'Offenses ' || t1 || ' ' || CAST(t1_off AS VARCHAR) || ', ' || t2 || ' ' || CAST(t2_off AS VARCHAR)
                   || '; defenses ' || t1 || ' ' || CAST(t1_def AS VARCHAR) || ', ' || t2 || ' ' || CAST(t2_def AS VARCHAR) END,
-        CASE WHEN r_qb THEN pick_team || ' starting QB out' END,
+        CASE WHEN edge IS NOT NULL THEN CASE WHEN edge > 0 THEN 'Edge +' ELSE 'Edge ' END || CAST(round(100 * edge, 1) AS VARCHAR)
+             || ' pts vs the price (needs ' || CAST(round(100 * break_even) AS INTEGER) || '%)' END,
+        CASE WHEN r_qb THEN qb_out_teams || ' starting QB out (W2 does not price it: 1 star)' END,
         CASE WHEN s_weather THEN 'Wind or rain' END,
         CASE WHEN r_no_forecast THEN 'No forecast yet' END,
         CASE WHEN r_weather THEN 'Over in wind or rain' END
