@@ -77,9 +77,12 @@ def ask_claude(prompt, timeout):
     exe = shutil.which("claude") or shutil.which("claude.cmd")
     if not exe:
         sys.exit("Claude Code (`claude`) is not on PATH.")
+    # The prompt goes in on stdin: on Windows `claude` is the npm wrapper claude.cmd,
+    # and cmd.exe cuts a command line at the first newline (the rest of the prompt
+    # and every flag after it were lost).
     res = subprocess.run(
-        [exe, "-p", prompt, "--allowedTools", "WebSearch", "WebFetch", "--output-format", "json"],
-        capture_output=True, text=True, encoding="utf-8", timeout=timeout, cwd=ROOT)
+        [exe, "-p", "--allowedTools", "WebSearch", "WebFetch", "--output-format", "json"],
+        input=prompt, capture_output=True, text=True, encoding="utf-8", timeout=timeout, cwd=ROOT)
     try:
         out = json.loads(res.stdout)
     except ValueError:
