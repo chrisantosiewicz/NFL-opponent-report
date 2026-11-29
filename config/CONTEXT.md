@@ -11,6 +11,7 @@ One job: hold what nflverse doesn't publish (yet). Each CSV explains its columns
 | `w2_backfill.csv` | written on the laptop (`python3 -I _tools/w2_to_csv.py --backfill <w2 json>`) for weeks W2 never ran live; never typed by hand | `load_w2_predictions()` -> `sql/models/38_w2_predictions.sql` (backfilled star record only) |
 | `w2_oof_2019_2024.csv` | exported once on the laptop from the betting repo's W2 walk-forward run (2019-2024, no 2025); never typed by hand | backtests of the calls against W2 and the market (not read by the site build) |
 | `prop_lines.csv` | written by `_tools/props_to_csv.py` on the laptop (player prop lines from The Odds API, median line only); never typed by hand | `load_prop_lines()` -> `sql/models/40_prop_stars.sql` |
+| `qb_starters.csv` | written by `_tools/qb_news.py` on the laptop (run by `_tools/w2_refresh.ps1` on every W2 run: Claude Code searches the news for each team's expected starting QB); never typed by hand; a push starts an update run | `load_qb_starters()` -> `sql/models/39_pick_stars.sql` (1-star gate when the starter differs from last game's main passer) |
 | `coaching_changes_manual.csv` | offseason HC/OC/DC changes, before Week 1 | `sql/models/27_week1_carryover.sql` |
 
 How and why trades are tracked: [definitions](../_shared/definitions.md), "Trades during the season".

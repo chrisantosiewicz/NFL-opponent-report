@@ -7,7 +7,10 @@
 #   3. on Thursday and Saturday mornings, pulls NFL prop lines into
 #      config/prop_lines.csv (_tools/props_to_csv.py, the betting repo's Odds API
 #      key and budget): Thursday for the Thu/Fri games, Saturday for the rest,
-#   4. commits and pushes the CSVs to main. That push starts an update run of the
+#   4. asks Claude Code (signed in on the laptop) who starts at QB for every
+#      team this week, from the news, into config/qb_starters.csv
+#      (_tools/qb_news.py); a failed lookup doesn't stop the W2 push,
+#   5. commits and pushes the CSVs to main. That push starts an update run of the
 #      site (.github/workflows/weekly-report.yml), so the page shows the new
 #      numbers a few minutes later. W2's last run before each kickoff is the one
 #      graded.
@@ -28,7 +31,9 @@ param(
     [switch]$SkipDataRefresh,
     # Prop lines: auto = Thursday (Thu/Fri games) and Saturday (the rest).
     [ValidateSet("auto", "always", "never")] [string]$Props = "auto",
-    [int]$PropCredits = 60
+    [int]$PropCredits = 60,
+    # QB starter news check (_tools/qb_news.py): auto = every run.
+    [ValidateSet("auto", "never")] [string]$QbNews = "auto"
 )
 
 # The betting repo's weekly data refresh (from its "Add predictions" thread,
@@ -90,8 +95,14 @@ try {
             if ($LASTEXITCODE -eq 0) { git add config/prop_lines.csv; $msg += " + prop lines" }
             else { Log "Prop pull exited $LASTEXITCODE; pushing W2 without new prop lines." }
         }
+        if ($QbNews -eq "auto") {
+            Log "QB starter news check"
+            python -I _tools/qb_news.py --season $Season --week $Week
+            if ($LASTEXITCODE -eq 0) { git add config/qb_starters.csv; $msg += " + QB news" }
+            else { Log "QB news check exited $LASTEXITCODE; pushing without it." }
+        }
         git diff --cached --quiet
-        if ($LASTEXITCODE -eq 0) { Log "No change in W2's numbers or prop lines; nothing to push."; exit 0 }
+        if ($LASTEXITCODE -eq 0) { Log "No change in W2's numbers, prop lines or QB news; nothing to push."; exit 0 }
         git commit --quiet -m $msg
         git push --quiet origin HEAD:main
         if ($LASTEXITCODE -ne 0) { throw "git push failed" }

@@ -33,6 +33,7 @@ load_manual_trades(con)
 load_stadiums(con)
 load_w2_predictions(con)
 load_prop_lines(con)
+load_qb_starters(con)
 load_gamebook_weather(con)
 if (!isTRUE(arg("skip-load", FALSE)) || !dbExistsTable(con, "raw_weather_hourly")) {
   fetch_weather(con, run_date)

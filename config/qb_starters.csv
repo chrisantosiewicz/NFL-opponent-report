@@ -1,0 +1,7 @@
+# Expected starting QB per team and week, from a news search on Chris's laptop
+# (_tools/qb_news.py, run by _tools/w2_refresh.ps1 on every W2 run). Never typed by
+# hand. One row per season x week x team: the newest check's.
+# starter: name as reported. status: confirmed (team/coach named him for this game),
+# expected (reported or clearly implied), unclear (conflicting or no news yet).
+# source_url: the report relied on. reported_on: its date. checked_at: when the check ran (UTC).
+season,week,team,starter,status,source_url,reported_on,checked_at

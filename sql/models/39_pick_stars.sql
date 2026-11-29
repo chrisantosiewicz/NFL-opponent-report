@@ -21,7 +21,10 @@
 -- stars = 1 + edge_pts + hit_pts + support + risk, 1 to 5.
 -- Gates (always 1 star): no positive edge; a starting QB out for either team
 -- (W2 doesn't price QB injuries: 2019-2026, W2's moneyline side 5+ points off
--- the market with a new starting QB on either team won 26%, ROI -23%).
+-- the market with a new starting QB on either team won 26%, ROI -23%); the
+-- laptop's news check (config/qb_starters.csv) names a confirmed or expected
+-- starter whose last name differs from the team's main passer (most dropbacks)
+-- in its last game. An 'unclear' check is shown, not scored.
 -- A retractable roof gets no weather points (the schedule often leaves the
 -- roof unset; game_weather calls that 'retractable').
 --
@@ -92,6 +95,24 @@ inj AS (
     GROUP BY ALL
 ),
 
+-- News check: each team's newest row for the week vs its last game's main passer.
+qb_main AS (
+    SELECT season, week, team, arg_max(passer_id, n) AS qb
+    FROM (SELECT season, week, team, passer_id, count(*) AS n
+          FROM stg_plays WHERE is_pass = 1 AND passer_id IS NOT NULL GROUP BY ALL)
+    GROUP BY ALL
+),
+news AS (
+    SELECT n.season, n.week, n.team, n.starter, n.status, pl.display_name AS last_qb,
+           n.status IN ('confirmed', 'expected') AND pl.display_name IS NOT NULL AND nullif(n.starter, '') IS NOT NULL
+           AND regexp_replace(regexp_replace(regexp_replace(lower(trim(n.starter)), '[^a-z ]', '', 'g'), '\s+(jr|sr|ii|iii|iv|v)$', ''), '^.*\s', '')
+            <> regexp_replace(regexp_replace(regexp_replace(lower(trim(pl.display_name)), '[^a-z ]', '', 'g'), '\s+(jr|sr|ii|iii|iv|v)$', ''), '^.*\s', '') AS qb_change
+    FROM raw_qb_starters n
+    LEFT JOIN qb_main m ON m.team = n.team AND m.season * 100 + m.week < n.season * 100 + n.week
+    LEFT JOIN (SELECT gsis_id, any_value(display_name) AS display_name FROM raw_players GROUP BY ALL) pl ON pl.gsis_id = m.qb
+    QUALIFY row_number() OVER (PARTITION BY n.season, n.week, n.team ORDER BY m.season DESC NULLS LAST, m.week DESC NULLS LAST) = 1
+),
+
 priced AS (
     SELECT p.*,
         CASE WHEN p.market = 'moneyline' THEN p.pick_line
@@ -114,12 +135,20 @@ parts AS (
         (COALESCE(ih.qb_out, FALSE) OR COALESCE(ia.qb_out, FALSE))                                  AS r_qb,
         CASE WHEN COALESCE(ih.qb_out, FALSE) AND COALESCE(ia.qb_out, FALSE) THEN p.home_team || ' and ' || p.away_team
              WHEN COALESCE(ih.qb_out, FALSE) THEN p.home_team WHEN COALESCE(ia.qb_out, FALSE) THEN p.away_team END AS qb_out_teams,
+        COALESCE(nh.qb_change, FALSE) OR COALESCE(na.qb_change, FALSE)                              AS r_news,
+        list_filter([CASE WHEN nh.qb_change THEN p.home_team || ' ' || nh.starter || ' (last game ' || nh.last_qb || ')' END,
+                     CASE WHEN na.qb_change THEN p.away_team || ' ' || na.starter || ' (last game ' || na.last_qb || ')' END],
+                    lambda x: x IS NOT NULL)                                                       AS news_changes,
+        list_filter([CASE WHEN nh.status = 'unclear' THEN p.home_team END, CASE WHEN na.status = 'unclear' THEN p.away_team END],
+                    lambda x: x IS NOT NULL)                                                       AS news_unclear,
         rh.off_rank AS home_off_rank, rh.def_rank AS home_def_rank,
         ra.off_rank AS away_off_rank, ra.def_rank AS away_def_rank
     FROM priced p
     LEFT JOIN game_weather wx ON wx.game_id = p.game_id
     LEFT JOIN inj ih ON ih.season = p.season AND ih.week = p.week AND ih.team = p.home_team
     LEFT JOIN inj ia ON ia.season = p.season AND ia.week = p.week AND ia.team = p.away_team
+    LEFT JOIN news nh ON nh.season = p.season AND nh.week = p.week AND nh.team = p.home_team
+    LEFT JOIN news na ON na.season = p.season AND na.week = p.week AND na.team = p.away_team
     LEFT JOIN ranks rh ON rh.season = p.season AND rh.week = p.week AND rh.team = p.home_team
     LEFT JOIN ranks ra ON ra.season = p.season AND ra.week = p.week AND ra.team = p.away_team
 ),
@@ -137,7 +166,7 @@ scored AS (
 final AS (
     SELECT *,
         edge_pts + hit_pts + support_pts + risk_pts AS points,
-        CASE WHEN edge IS NULL OR edge <= 0 OR r_qb THEN 1
+        CASE WHEN edge IS NULL OR edge <= 0 OR r_qb OR r_news THEN 1
              ELSE least(greatest(1 + edge_pts + hit_pts + support_pts + risk_pts, 1), 5) END AS stars,
         CASE WHEN t1 = home_team THEN home_off_rank ELSE away_off_rank END AS t1_off, CASE WHEN t1 = home_team THEN home_def_rank ELSE away_def_rank END AS t1_def,
         CASE WHEN t2 = home_team THEN home_off_rank ELSE away_off_rank END AS t2_off, CASE WHEN t2 = home_team THEN home_def_rank ELSE away_def_rank END AS t2_def
@@ -153,7 +182,7 @@ SELECT
     round(hit_chance, 3) AS hit_chance, price, round(break_even, 3) AS break_even, round(edge, 3) AS edge,
     round(w2_chance, 3) AS w2_chance, round(market_chance, 3) AS market_chance,
     round(gap, 1) AS gap, w2_home_margin, w2_total,
-    gap_pts, edge_pts, hit_pts, support_pts, risk_pts, points, stars,
+    gap_pts, edge_pts, hit_pts, support_pts, risk_pts, points, stars, r_news AS qb_news_change,
     list_filter([
         CASE WHEN market = 'moneyline'
              THEN 'Wins about ' || CAST(round(100 * hit_chance) AS INTEGER) || '% (W2 ' || CAST(round(100 * w2_chance) AS INTEGER)
@@ -168,6 +197,8 @@ SELECT
         CASE WHEN edge IS NOT NULL THEN CASE WHEN edge > 0 THEN 'Edge +' ELSE 'Edge ' END || CAST(round(100 * edge, 1) AS VARCHAR)
              || ' pts vs the price (needs ' || CAST(round(100 * break_even) AS INTEGER) || '%)' END,
         CASE WHEN r_qb THEN qb_out_teams || ' starting QB out (W2 does not price it: 1 star)' END,
+        CASE WHEN r_news THEN 'QB news: ' || array_to_string(news_changes, '; ') || ' starts (W2 does not price it: 1 star)' END,
+        CASE WHEN len(news_unclear) > 0 THEN 'QB news unclear for ' || array_to_string(news_unclear, ' and ') END,
         CASE WHEN s_weather THEN 'Wind or rain' END,
         CASE WHEN r_no_forecast THEN 'No forecast yet' END,
         CASE WHEN r_weather THEN 'Over in wind or rain' END

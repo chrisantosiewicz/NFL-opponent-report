@@ -171,6 +171,17 @@ load_prop_lines <- function(con, path = "config/prop_lines.csv") {
   invisible(props)
 }
 
+# Expected starting QBs from the laptop's news check (config/qb_starters.csv,
+# _tools/qb_news.py). Header-only until the first check: an empty table.
+load_qb_starters <- function(con, path = "config/qb_starters.csv") {
+  qb <- read.csv(path, na.strings = "", comment.char = "#",
+                 colClasses = c("integer", "integer", "character", "character", "character",
+                                "character", "character", "character"))
+  dbWriteTable(con, "raw_qb_starters", qb, overwrite = TRUE)
+  message("raw_qb_starters: ", nrow(qb), " team-weeks")
+  invisible(qb)
+}
+
 # Gamebook kickoff weather for 2017-2023, the seasons load_raw_data() doesn't
 # pull (reference/gamebook_weather_2017_2023.csv, from nflverse play-by-play).
 # Later seasons come from raw_pbp's weather column. Fixed history: never edited.

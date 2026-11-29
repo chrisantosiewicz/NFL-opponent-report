@@ -20,7 +20,7 @@ on:
   # the live page's data right away, as an update run.
   push:
     branches: [main]
-    paths: [config/w2_predictions.csv]
+    paths: [config/w2_predictions.csv, config/qb_starters.csv]
   workflow_dispatch:
     inputs:
       mode:
