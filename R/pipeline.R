@@ -419,6 +419,19 @@ export_site_data <- function(con, season, week, focal_team, site_dir = "site") {
   freeze_started_games(con, season, week, path, before)
   run_sql_template(con, "sql/export/site_index.sql", dir = normalizePath(data_dir))
   message("exported ", path)
+  export_private_stars(con, season, week)
+  invisible(path)
+}
+
+# Star picks and prop leans stay off the live page while they are tested
+# (_shared/definitions.md, "Pick stars"): written to records/, outside site/.
+RECORDS_DIR <- "records"
+export_private_stars <- function(con, season, week, records_dir = RECORDS_DIR) {
+  dir.create(records_dir, showWarnings = FALSE, recursive = TRUE)
+  path <- file.path(normalizePath(records_dir), sprintf("stars-%d-week%02d.json", as.integer(season), as.integer(week)))
+  run_sql_template(con, "sql/export/private_stars.sql", season = as.integer(season),
+                   week = as.integer(week), path = path, updated = updated_stamp())
+  message("exported ", path, " (not published)")
   invisible(path)
 }
 
@@ -459,10 +472,16 @@ freeze_started_games <- function(con, season, week, path, before) {
 # before game day, and a locked row is never rewritten, so a later run (or a
 # model change) can't change a call after the fact. Results and grades are
 # filled in from the schedule on every run.
-export_predictions <- function(con, season, week, run_date, site_dir = "site") {
+export_predictions <- function(con, season, week, run_date, site_dir = "site", records_dir = RECORDS_DIR) {
   data_dir <- file.path(site_dir, "data")
   dir.create(data_dir, showWarnings = FALSE, recursive = TRUE)
-  path <- file.path(normalizePath(data_dir), sprintf("predictions-%d.json", as.integer(season)))
+  dir.create(records_dir, showWarnings = FALSE, recursive = TRUE)
+  public_path <- file.path(normalizePath(data_dir), sprintf("predictions-%d.json", as.integer(season)))
+  # The full file, star picks included, is kept in records/ (not published) and
+  # is the lock source; the site gets it without the star fields. Before the
+  # first private copy exists, the site's file is the lock source.
+  path <- file.path(normalizePath(records_dir), sprintf("predictions-%d.json", as.integer(season)))
+  if (!file.exists(path) && file.exists(public_path)) file.copy(public_path, path)
   if (file.exists(path)) {
     dbExecute(con, sprintf("CREATE OR REPLACE TABLE raw_prediction_locks AS
       SELECT game_id, model_home_win, market_home_win, home_line, total_line, model_version, locked_at
@@ -491,8 +510,16 @@ export_predictions <- function(con, season, week, run_date, site_dir = "site") {
   run_sql_template(con, "sql/export/site_predictions.sql", season = as.integer(season),
                    week = as.integer(week), run_date = format(as.Date(run_date)), path = path,
                    lock_before = lock_before(run_date), updated = updated_stamp())
-  message("exported ", path)
-  invisible(path)
+  message("exported ", path, " (not published)")
+  # Public copy: no star fields, no backfilled star record.
+  full <- jsonlite::fromJSON(path, simplifyVector = FALSE)
+  full$backfill <- NULL
+  star_fields <- c("w2_ml_pick", "w2_ml_price", "w2_ml_chance", "w2_ml_stars", "w2_ml_result",
+                   "w2_total_pick", "w2_total_line", "w2_total_stars", "w2_total_result")
+  full$games <- lapply(full$games, function(g) g[setdiff(names(g), star_fields)])
+  writeLines(jsonlite::toJSON(full, auto_unbox = TRUE, null = "null", na = "null", digits = NA), public_path)
+  message("exported ", public_path)
+  invisible(public_path)
 }
 
 # A game is locked only if it has not kicked off yet. Kickoff times are US
@@ -503,6 +530,72 @@ lock_before <- function(run_date) {
     return(format(Sys.time(), "%Y-%m-%d %H:%M", tz = "America/New_York"))
   }
   paste(format(as.Date(run_date)), "00:00")
+}
+
+# Report-card locks (site/data/report-card-locks-<season>.json): what each
+# call said before a game, and the pregame numbers its grade uses. Loaded on
+# every run (like the manual trades) so 31_report_card.sql grades a game from
+# its locked rows; written by export_report_card_locks() after the models build.
+REPORT_CARD_LOCK_COLUMNS <- c(
+  season = "INTEGER", week = "INTEGER", team = "VARCHAR", game_id = "VARCHAR", call_no = "INTEGER",
+  side = "VARCHAR", kind = "VARCHAR", call = "VARCHAR", said = "VARCHAR",
+  p_rank = "INTEGER", p_teams = "INTEGER", p_flag = "BOOLEAN", p_id = "VARCHAR", p_name = "VARCHAR",
+  p_bucket = "VARCHAR", p_bucket_type = "VARCHAR", p_bucket2 = "VARCHAR", p_num = "DOUBLE",
+  p_prior_sum = "DOUBLE", p_prior_n = "INTEGER", locked_at = "VARCHAR")
+
+load_report_card_locks <- function(con, site_dir = "site") {
+  files <- sort(Sys.glob(file.path(site_dir, "data", "report-card-locks-*.json")))
+  cols <- paste(sprintf("%s %s", names(REPORT_CARD_LOCK_COLUMNS), REPORT_CARD_LOCK_COLUMNS), collapse = ", ")
+  dbExecute(con, sprintf("CREATE OR REPLACE TABLE raw_report_card_locks (%s)", cols))
+  if (length(files) > 0) {
+    spec <- paste(sprintf("'%s': '%s'", names(REPORT_CARD_LOCK_COLUMNS), REPORT_CARD_LOCK_COLUMNS), collapse = ", ")
+    for (f in files) {
+      dbExecute(con, sprintf("INSERT INTO raw_report_card_locks BY NAME
+        SELECT * FROM read_json('%s', format = 'array', columns = {%s})", normalizePath(f), spec))
+    }
+  }
+  n <- dbGetQuery(con, "SELECT COUNT(DISTINCT game_id || team) AS n FROM raw_report_card_locks")$n
+  message("raw_report_card_locks: ", n, " locked matchups")
+  invisible(n)
+}
+
+# Rewrites each season's lock file: rows already in it for games that have
+# kicked off stay exactly as they are; every game that hasn't kicked off gets
+# this run's calls, so the rows kept are the last run's before kickoff. Only a
+# run for today writes (a pretend --date would lock today's data as the past).
+export_report_card_locks <- function(con, run_date, site_dir = "site") {
+  if (as.Date(run_date) != Sys.Date()) {
+    message("report-card locks: not written for a pretend --date")
+    return(invisible(NULL))
+  }
+  data_dir <- file.path(site_dir, "data")
+  dir.create(data_dir, showWarnings = FALSE, recursive = TRUE)
+  cutoff <- lock_before(run_date)
+  started <- sprintf("(SELECT game_id FROM raw_schedules
+      WHERE gametime IS NOT NULL
+        AND strptime(CAST(gameday AS VARCHAR) || ' ' || left(CAST(gametime AS VARCHAR), 5), '%%Y-%%m-%%d %%H:%%M')
+            <= strptime('%s', '%%Y-%%m-%%d %%H:%%M'))", cutoff)
+  cols <- paste(names(REPORT_CARD_LOCK_COLUMNS), collapse = ", ")
+  dbExecute(con, sprintf("CREATE OR REPLACE TEMP TABLE report_card_locks_next AS
+    SELECT %s FROM raw_report_card_locks WHERE game_id IN %s
+    UNION ALL BY NAME
+    SELECT f.* EXCLUDE (locked_at), COALESCE(
+             -- keep the stamp of a pending row whose calls haven't changed
+             (SELECT any_value(l.locked_at) FROM raw_report_card_locks l
+              WHERE l.game_id = f.game_id AND l.team = f.team AND l.call_no = f.call_no AND l.said = f.said),
+             '%s') AS locked_at
+    FROM (SELECT *, NULL AS locked_at FROM report_card_pregame_fresh) f
+    WHERE f.game_id NOT IN %s
+      AND f.game_id IN (SELECT game_id FROM raw_schedules WHERE result IS NULL)",
+    cols, started, updated_stamp(), started))
+  seasons <- dbGetQuery(con, "SELECT DISTINCT season FROM report_card_locks_next ORDER BY 1")$season
+  for (season in seasons) {
+    path <- file.path(normalizePath(data_dir), sprintf("report-card-locks-%d.json", as.integer(season)))
+    dbExecute(con, sprintf("COPY (SELECT %s FROM report_card_locks_next WHERE season = %d
+      ORDER BY week, game_id, team, call_no) TO '%s' (FORMAT JSON, ARRAY true)", cols, as.integer(season), path))
+    message("exported ", path)
+  }
+  invisible(seasons)
 }
 
 # Writes site/data/report-cards-<season>.json: every graded matchup of the

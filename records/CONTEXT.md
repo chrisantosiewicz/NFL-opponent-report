@@ -1,0 +1,13 @@
+# records - star picks kept off the site
+
+One job: keep W2's star picks and their graded record while the stars are tested, without publishing them. GitHub Pages serves only `site/`, so nothing here is on the live page (the repo itself is public, so the files are visible on GitHub).
+
+| File | Written by | What it holds |
+|---|---|---|
+| `stars-<season>-week<NN>.json` | `export_private_stars()` -> `../sql/export/private_stars.sql`, every run | the week's moneyline and total picks with stars, edge, hit chance, reasons; prop leans |
+| `predictions-<season>.json` | `export_predictions()` -> `../sql/export/site_predictions.sql` | every locked call with W2's star picks locked before kickoff and graded W/L/P, plus the backfilled star record; the lock source. `../site/data/predictions-<season>.json` is this file without the star fields |
+
+Rules: [definitions](../_shared/definitions.md), "Pick stars". Never edited by hand.
+
+## Going live
+When the stars are ready for the site, add `picks` and `prop_picks` back to `../sql/export/site_week.sql` (copy them from `private_stars.sql`) and stop stripping the star fields in `export_predictions()`; `site/scout.html` already draws them.

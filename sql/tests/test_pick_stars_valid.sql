@@ -22,8 +22,9 @@ WHERE edge_pts NOT BETWEEN 0 AND 3 OR hit_pts NOT BETWEEN 0 AND 2
    OR support_pts NOT BETWEEN 0 AND 1 OR risk_pts NOT BETWEEN -1 AND 0
    OR points <> edge_pts + hit_pts + support_pts + risk_pts
    OR stars IS NULL OR stars NOT BETWEEN 1 AND 5
-   OR (edge <= 0 AND stars <> 1)
-   OR (edge <= 0 AND points <> 0)
+   -- edge is stored rounded to 0.001, so a stored 0.000 can be a tiny positive edge
+   OR (edge < 0 AND stars <> 1)
+   OR (edge < 0 AND points <> 0)
    OR (stars > 1 AND stars <> least(1 + points, 5))
 UNION ALL
 SELECT game_id, market, 'edge does not match hit chance and price'
