@@ -80,9 +80,14 @@ def ask_claude(prompt, timeout):
     res = subprocess.run(
         [exe, "-p", prompt, "--allowedTools", "WebSearch", "WebFetch", "--output-format", "json"],
         capture_output=True, text=True, encoding="utf-8", timeout=timeout, cwd=ROOT)
-    if res.returncode != 0:
-        sys.exit(f"claude exited {res.returncode}: {res.stderr[-500:]}")
-    return json.loads(res.stdout)["result"]
+    try:
+        out = json.loads(res.stdout)
+    except ValueError:
+        out = {"result": res.stdout[-500:]}
+    if res.returncode != 0 or out.get("is_error"):
+        # A failed login or a refused call comes back in stdout's "result", not stderr.
+        sys.exit(f"claude exited {res.returncode}: {str(out.get('result', ''))[-500:]} {res.stderr[-300:]}".strip())
+    return out["result"]
 
 
 def parse(answer, teams, season, week, now):
