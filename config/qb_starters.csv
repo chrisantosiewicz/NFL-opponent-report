@@ -5,3 +5,31 @@
 # expected (reported or clearly implied), unclear (conflicting or no news yet).
 # source_url: the report relied on. reported_on: its date. checked_at: when the check ran (UTC).
 season,week,team,starter,status,source_url,reported_on,checked_at
+2026,13,ARI,Josh Johnson,unclear,https://www.espn.com/nfl/story/_/id/50648036/cardinals-start-kedon-slovis-qb-carson-beck-out,2026-11-30,2026-12-01 17:08 UTC
+2026,13,ATL,Michael Penix Jr.,confirmed,https://www.nbcsports.com/fantasy/football/player-news/2026-11-30/stefanski-penix-will-start-again-in-week-13,2026-11-30,2026-12-01 17:08 UTC
+2026,13,BUF,Josh Allen,expected,https://lastwordonsports.com/nfl/2026/11/30/bills-week-12-takeaways/,2026-11-30,2026-12-01 17:08 UTC
+2026,13,CAR,Bryce Young,expected,https://www.nbcsports.com/fantasy/football/player-news/2026-11-30/bryce-young-carves-up-bucs-to-widen-division-lead,2026-11-30,2026-12-01 17:08 UTC
+2026,13,CHI,Caleb Williams,expected,https://sports.yahoo.com/nfl/articles/caleb-williams-clears-air-postgame-003836983.html,2026-11-28,2026-12-01 17:08 UTC
+2026,13,CIN,Joe Burrow,expected,https://www.nbcsports.com/fantasy/football/player-news/2026-11-30/burrow-ankle-should-be-good-to-go-vs-browns,2026-11-30,2026-12-01 17:08 UTC
+2026,13,CLE,Shedeur Sanders,confirmed,https://www.clevelandbrowns.com/news/shedeur-sanders-becomes-starting-quarterback-for-the-browns-ahead-of-week-13,2026-11-30,2026-12-01 17:08 UTC
+2026,13,DAL,Dak Prescott,expected,https://sports.yahoo.com/nfl/articles/dallas-cowboys-might-reason-sit-211834256.html,2026-11-30,2026-12-01 17:08 UTC
+2026,13,DEN,Bo Nix,expected,https://sports.yahoo.com/nfl/articles/three-turnovers-bo-nix-week-232537115.html,2026-11-27,2026-12-01 17:08 UTC
+2026,13,DET,Jared Goff,expected,https://heavy.com/sports/nfl/detroit-lions/jahmyr-gibbs-jared-goff/,2026-11-30,2026-12-01 17:08 UTC
+2026,13,GB,Jordan Love,expected,https://www.neworleanssaints.com/news/green-bay-packers-2026-new-orleans-saints-opponent-profile,2026-11-30,2026-12-01 17:08 UTC
+2026,13,HOU,C.J. Stroud,expected,https://www.pff.com/news/texans-qb-c-j-stroud-overcomes-surroundings-to-rescue-playoff-hopes-with-week-12-win,2026-11-30,2026-12-01 17:08 UTC
+2026,13,JAX,Trevor Lawrence,expected,https://chicago.suntimes.com/nfl/2026/11/29/bears-next-opponent-jaguars-titans-chris-rodriguez-trevor-lawrence,2026-11-29,2026-12-01 17:08 UTC
+2026,13,KC,Patrick Mahomes,expected,https://sports.yahoo.com/nfl/articles/full-practice-patrick-mahomes-223056190.html,2026-11-30,2026-12-01 17:08 UTC
+2026,13,LA,Matthew Stafford,expected,https://sports.yahoo.com/nfl/articles/matthew-stafford-listed-full-participant-003303718.html,2026-11-30,2026-12-01 17:08 UTC
+2026,13,LAC,DJ Uiagalelei,unclear,https://www.fantasypros.com/nfl/news/623778/dj-uiagalelei-could-start-week-13.php,2026-11-30,2026-12-01 17:08 UTC
+2026,13,MIA,Kyle McCord,expected,https://sports.yahoo.com/nfl/articles/dolphins-announce-bleak-qb-malik-002017117.html,2026-11-30,2026-12-01 17:08 UTC
+2026,13,MIN,Kirk Cousins,expected,https://www.mprnews.org/story/2026/11/30/vikings-beat-falcons-28-14-as-cousins-beats-former-team,2026-11-30,2026-12-01 17:08 UTC
+2026,13,NE,Tommy DeVito,expected,https://www.nbcsports.com/fantasy/football/player-news/2026-11-23/vrabel-on-qb-situation-tommys-our-starter,2026-11-23,2026-12-01 17:08 UTC
+2026,13,NO,Tyler Shough,unclear,https://www.rotoballer.com/player-news/saints-still-evaluating-tyler-shoughs-shoulder-injury/2008645,2026-11-30,2026-12-01 17:08 UTC
+2026,13,NYG,J.J. McCarthy,expected,https://www.giants.com/news/week-13-tracker-latest-news-notes-roster-moves-san-francisco-49ers-brock-purdy-mac-jones,2026-11-30,2026-12-01 17:08 UTC
+2026,13,PHI,Joe Milton,expected,https://northeasttimes.com/2026/12/01/eagles-cardinals-week-ahead-injuries-milton-december-2026/,2026-12-01,2026-12-01 17:08 UTC
+2026,13,PIT,Mason Rudolph,expected,https://sports.yahoo.com/nfl/articles/steelers-turn-mason-rudolph-one-101233284.html,2026-11-25,2026-12-01 17:08 UTC
+2026,13,SEA,Sam Darnold,confirmed,https://www.thebiglead.com/seahawks-confirm-sam-darnold-status-week-13-against-cowboys/,2026-11-30,2026-12-01 17:08 UTC
+2026,13,SF,Mac Jones,unclear,https://www.ninersnation.com/san-francisco-49ers-injuries/166409/brock-purdy-has-a-mid-ankle-sprain-and-is-not-guaranteed-to-be-ready-for-week-13,2026-11-30,2026-12-01 17:08 UTC
+2026,13,TB,Baker Mayfield,confirmed,https://sports.yahoo.com/nfl/articles/buccaneers-todd-bowles-makes-baker-160753727.html,2026-12-01,2026-12-01 17:08 UTC
+2026,13,TEN,Cam Ward,expected,https://www.espn.co.uk/nfl/story/_/id/50638960/titans-qb-ward-sets-nfl-record-24th-loss-2nd-season,2026-11-29,2026-12-01 17:08 UTC
+2026,13,WAS,Jayden Daniels,expected,https://www.nbcsports.com/fantasy/football/player-news/2026-11-29/jayden-daniels-scoreless-in-win-over-cardinals,2026-11-29,2026-12-01 17:08 UTC
