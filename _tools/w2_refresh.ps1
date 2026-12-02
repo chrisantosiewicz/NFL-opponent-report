@@ -9,7 +9,10 @@
 #      key and budget): Thursday for the Thu/Fri games, Saturday for the rest,
 #   4. asks Claude Code (signed in on the laptop) who starts at QB for every
 #      team this week, from the news, into config/qb_starters.csv
-#      (_tools/qb_news.py); a failed lookup doesn't stop the W2 push,
+#      (_tools/qb_news.py); a failed lookup doesn't stop the W2 push. W2 itself
+#      fetches the 2026 injury report and depth chart and reads this file to pick
+#      each starter (W2+QB, betting repo plan-qb §14); when the news changes a
+#      starter, W2 runs once more so the pushed numbers use it,
 #   5. commits and pushes the CSVs to main. That push starts an update run of the
 #      site (.github/workflows/weekly-report.yml), so the page shows the new
 #      numbers a few minutes later. W2's last run before each kickoff is the one
@@ -51,6 +54,8 @@ New-Item -ItemType Directory -Force -Path (Join-Path $repo "data") | Out-Null
 $log = Join-Path $repo "data\w2_refresh.log"
 function Log($msg) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $msg" | Tee-Object -FilePath $log -Append }
 
+$qbNewsCsv = Join-Path $repo "config\qb_starters.csv"
+
 try {
     if ($Week -le 0) { $Week = [math]::Floor(((Get-Date).Date - $Week1Tuesday.Date).TotalDays / 7) + 1 }
     if ($Week -lt 1 -or $Week -gt 22) { Log "Week $Week is outside the season; nothing to do."; exit 0 }
@@ -67,9 +72,16 @@ try {
             Invoke-Expression $DataRefresh
             if ($LASTEXITCODE -ne 0) { throw "data refresh exited $LASTEXITCODE" }
         }
+        # QB inputs for W2+QB (betting repo plan-qb §14): the injury report and depth
+        # chart have to be fetched before kickoff to count. A failed fetch only logs.
+        Log "QB inputs: injury report and depth chart"
+        uv run betting nfl fetch-injuries --seasons $Season
+        if ($LASTEXITCODE -ne 0) { Log "fetch-injuries exited $LASTEXITCODE; W2+QB uses older reports." }
+        uv run betting nfl fetch-depth-charts --seasons $Season
+        if ($LASTEXITCODE -ne 0) { Log "fetch-depth-charts exited $LASTEXITCODE; W2+QB uses the older chart." }
         uv run betting predict build-features --data-dir $data
         if ($LASTEXITCODE -ne 0) { throw "betting predict build-features exited $LASTEXITCODE" }
-        uv run betting predict week --season $Season --week $Week --data-dir $data
+        uv run betting predict week --season $Season --week $Week --data-dir $data --qb-news $qbNewsCsv
         if ($LASTEXITCODE -ne 0) { throw "betting predict week exited $LASTEXITCODE" }
     } finally { Pop-Location }
 
@@ -98,7 +110,25 @@ try {
         if ($QbNews -eq "auto") {
             Log "QB starter news check"
             python -I _tools/qb_news.py --season $Season --week $Week
-            if ($LASTEXITCODE -eq 0) { git add config/qb_starters.csv; $msg += " + QB news" }
+            if ($LASTEXITCODE -eq 0) {
+                git add config/qb_starters.csv; $msg += " + QB news"
+                # The news check needs this run's games, so it runs after W2. If it changed
+                # any starter, run W2 once more so its QB-adjusted numbers use the news.
+                git diff --cached --quiet -- config/qb_starters.csv
+                if ($LASTEXITCODE -ne 0) {
+                    Log "QB news changed; re-running W2 with it"
+                    Push-Location $BettingDir
+                    try {
+                        uv run betting predict week --season $Season --week $Week --data-dir (Join-Path $BettingDir "data") --qb-news $qbNewsCsv
+                        $rerun = $LASTEXITCODE
+                    } finally { Pop-Location }
+                    if ($rerun -eq 0) {
+                        $json = Get-ChildItem -Path $dir -Filter "w2_*.json" | Sort-Object Name | Select-Object -Last 1
+                        python -I _tools/w2_to_csv.py $json.FullName
+                        if ($LASTEXITCODE -eq 0) { git add config/w2_predictions.csv; $msg = "W2: $Season week $Week ($($json.BaseName)) + QB news" }
+                    } else { Log "W2 re-run exited $rerun; keeping the first run." }
+                }
+            }
             else { Log "QB news check exited $LASTEXITCODE; pushing without it." }
         }
         git diff --cached --quiet

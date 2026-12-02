@@ -9,7 +9,8 @@ fact for weeks with no live run; used only for the backfilled star record).
 
 Each game's row is replaced by the newest run's (rows for other games are
 kept). Only the win chance, the model's margin and total, and the run id are
-copied: no data hashes, no file paths, no cover or over chances.
+copied: no data hashes, no file paths, no cover or over chances. Runs that carry
+W2+QB fields (the starter-aware QB adjustment) export those, with "+qb" on the run id.
 """
 
 import csv
@@ -41,13 +42,16 @@ def rows_from(path):
     run = json.loads(Path(path).read_text(encoding="utf-8"))
     run_at = run["run_at"][:16].replace("T", " ") + " UTC"
     for g in run["games"]:
+        # W2+QB (betting repo plan-qb §14): when the run carries the QB-adjusted fields,
+        # they replace W2's, and the run id says so ("<id>+qb").
+        qb = "" if g.get("p_home_qb") is None else "_qb"
         yield {
             "season": run["season"], "week": run["week"], "game_id": g["game_id"],
             "home_team": g["home_team"], "away_team": g["away_team"],
-            "w2_home_win": round(g["p_home"], 4),
-            "w2_home_margin": round(g["model_spread_home"] * -1, 2),
-            "w2_total": round(g["model_total"], 2),
-            "fit_run_id": run["fit_run_id"], "run_at": run_at,
+            "w2_home_win": round(g["p_home" + qb], 4),
+            "w2_home_margin": round(g["model_spread_home" + qb] * -1, 2),
+            "w2_total": round(g["model_total" + qb], 2),
+            "fit_run_id": run["fit_run_id"] + ("+qb" if qb else ""), "run_at": run_at,
         }
 
 
