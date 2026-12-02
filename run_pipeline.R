@@ -35,6 +35,7 @@ load_stadiums(con)
 load_w2_predictions(con)
 load_prop_lines(con)
 load_qb_starters(con)
+load_line_snapshots(con)
 load_gamebook_weather(con)
 if (!isTRUE(arg("skip-load", FALSE)) || !dbExistsTable(con, "raw_weather_hourly")) {
   fetch_weather(con, run_date)
@@ -42,6 +43,7 @@ if (!isTRUE(arg("skip-load", FALSE)) || !dbExistsTable(con, "raw_weather_hourly"
 build_models(con)
 run_data_tests(con)
 check_league_moves(con, run_date)
+write_edge_alerts(con, run_date)
 # Lock each upcoming game's report-card calls (update runs too: the last run
 # before kickoff is the one kept).
 export_report_card_locks(con, run_date)
