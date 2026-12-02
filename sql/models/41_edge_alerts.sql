@@ -18,9 +18,10 @@
 --           and -110 when neither book had one.
 -- edge_pts  points between W2 and pick_line, on the pick's side.
 -- tier      total: 9+ 'strong', 6-9 'alert', 4-6 'watch' (2019-2024 W2 totals
---           6+ off the closing line won 59%, ROI +13%; under 6 no trend).
---           spread: 3+ 'watch' only (W2's spread side at 3+ off the closing
---           line won 52.7%, ROI +1.5%: no bet until the CLV record says so).
+--           6+ off the OPENING line won 102-57, 64%, every season 58-72%,
+--           and the line moved toward W2 by the close 65% of the time).
+--           spread: 3+ 'watch' only (W2's side won about 50% at every gap
+--           against opening and closing lines: no bet).
 --           NULL = no alert.
 -- clv_pts   points the line moved in the pick's favor from pick_line to the
 --           close (over 44 -> close 46 = +2). Positive = the market came to W2:
@@ -92,10 +93,12 @@ tiered AS (
         CASE WHEN market = 'total' THEN CASE WHEN edge_pts >= 9 THEN 'strong' WHEN edge_pts >= 6 THEN 'alert'
                                              WHEN edge_pts >= 4 THEN 'watch' END
              ELSE CASE WHEN edge_pts >= 3 THEN 'watch' END END AS tier,
-        -- Hit chance at the line, from the closing-line backtest (definitions, "Pick stars"
-        -- and "Edge alerts"); early lines are untested until the CLV record grows.
-        CASE WHEN market = 'total' THEN CASE WHEN edge_pts < 6 THEN 0.51 WHEN edge_pts < 9 THEN 0.57 ELSE 0.62 END
-             ELSE CASE WHEN edge_pts >= 3 THEN 0.527 ELSE 0.50 END END AS hit_chance
+        -- Hit chance at the early line, from the opening-line backtest (definitions, "Edge
+        -- alerts"; 2019-2024 W2 walk-forward vs opening lines), shrunk toward 50%: totals
+        -- 4-6 off won 55.6%, 6-9 62.1%, 9+ 78.9% (19 bets); spreads ~50% at every gap.
+        CASE WHEN market = 'total' THEN CASE WHEN edge_pts < 4 THEN 0.50 WHEN edge_pts < 6 THEN 0.55
+                                             WHEN edge_pts < 9 THEN 0.60 ELSE 0.65 END
+             ELSE 0.50 END AS hit_chance
     FROM edged
 ),
 
@@ -174,7 +177,7 @@ SELECT
               || CAST(g.pick_line AS VARCHAR) || COALESCE(' at ' || g.book, '')
               || ' (' || CAST(round(g.edge_pts, 1) AS VARCHAR) || ' pts)',
         CASE WHEN g.market = 'spread' AND g.tier IS NOT NULL
-             THEN 'Spread edges only watched: W2 3+ pts off the close covered 52.7% (2020-2024)' END,
+             THEN 'Spread edges only watched: W2 3+ pts off the opening line covered about 50% (2019-2024)' END,
         CASE WHEN g.edge_now_pts IS NOT NULL AND g.latest_at > g.early_at
              THEN 'Now ' || CAST(g.latest_line AS VARCHAR) || ' (' || CAST(round(g.edge_now_pts, 1) AS VARCHAR) || ' pts left)' END,
         CASE WHEN g.clv_pts IS NOT NULL AND g.latest_at > g.early_at AND g.clv_pts <> 0
