@@ -201,8 +201,8 @@ footer a { color: inherit; }
     };
     return `<section class="box moments">
       <h2>Big moments</h2>
-      <p class="sub">The plays that swung the game most: the change in the ${esc(us)}' chance to win (nflverse win probability, with the betting line). Up to 3 for each offense, 5 points or more. Not graded: EPA decides every call above.</p>
-      ${ms.length ? ms.map(row).join("") : `<p class="muted">No play swung the win chance by 5 points or more.</p>`}
+      <p class="sub">The plays that swung the game most: the change in the ${esc(us)}' chance to win (nflverse win probability, with the betting line). Up to 3 for each offense, 5 points or more (rounded). Not graded: EPA decides every call above.</p>
+      ${ms.length ? ms.map(row).join("") : `<p class="muted">No play swung the win chance by 5 points or more (rounded).</p>`}
     </section>`;
   }
 

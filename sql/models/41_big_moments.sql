@@ -4,8 +4,9 @@
 -- "opponent" = we) x offense x rank: each offense's 3 plays with the biggest
 -- swing in its chance to win (nflverse's vegas_wpa, which uses the betting
 -- line), tagged with the calls on that card whose plays include it
--- (report_card_plays). Only swings of 5+ percentage points count, so a blowout
--- may show fewer than 3 or none (weeks 1-12 of 2026: the 3rd-biggest swing per
+-- (report_card_plays). Only swings that round to 5+ percentage points count
+-- (4.5 and up, so a close call like +4.8 makes it; changed Dec 4, 2026), so a
+-- blowout may show fewer than 3 or none (weeks 1-12 of 2026: the 3rd-biggest swing per
 -- offense was under 5 points 30% of the time; median 6.8). EPA still decides
 -- every verdict; this only shows when the plays happened. Plays nflverse gives
 -- no win probability are left out.
@@ -26,7 +27,7 @@ ranked AS (
            ROW_NUMBER() OVER (PARTITION BY m.season, m.week, m.team, p.team
                               ORDER BY abs(p.vegas_wpa) DESC, p.play_id) AS swing_rank
     FROM m JOIN stg_plays p ON p.game_id = m.game_id
-    WHERE abs(p.vegas_wpa) >= 0.05
+    WHERE abs(p.vegas_wpa) >= 0.045
 ),
 
 top3 AS (SELECT * FROM ranked WHERE swing_rank <= 3),

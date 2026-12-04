@@ -95,7 +95,7 @@ Implemented in `sql/models/41_big_moments.sql`, with the plays each call was gra
 | Item | Definition |
 |------|-----------|
 | Swing | nflverse `vegas_wpa`: the change in the offense's chance to win on the play, from the win-probability model that uses the betting line. Shown as percentage points for the team the card was scouted for ("we"). |
-| Big moment | Each offense's 3 plays with the biggest swing in the game, counting only swings of 5+ points (weeks 1-12 of 2026: the biggest swing per offense was 5+ points 91% of the time, the 3rd-biggest 70%). A blowout may show fewer or none. Plays without a win probability are left out. |
+| Big moment | Each offense's 3 plays with the biggest swing in the game, counting only swings that round to 5+ points, i.e. 4.5 and up (changed Dec 4, 2026, so close calls make it; weeks 1-12 of 2026: the biggest swing per offense was 5+ points 91% of the time, the 3rd-biggest 70%). A blowout may show fewer or none. Plays without a win probability are left out. |
 | Never graded | EPA decides every verdict. A call is about what happens over the whole game, not when its plays happened (Dec 4, 2026). Each moment names the calls whose graded plays include it, or "no call". |
 
 ## Pick stars (added Nov 24, 2026)

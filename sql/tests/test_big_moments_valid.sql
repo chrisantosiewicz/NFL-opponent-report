@@ -1,11 +1,11 @@
--- Big moments: at most 3 per offense on each card, each a swing of 5+ points
+-- Big moments: at most 3 per offense on each card, each a swing that rounds to 5+ points (4.5+)
 -- in win probability by one of the game's two offenses, with a play line and
 -- a situation; every tagged call is a call on that card.
 SELECT season, week, team, offense, 'more than 3 for an offense' AS problem
 FROM big_moments GROUP BY ALL HAVING COUNT(*) > 3
 UNION ALL
-SELECT season, week, team, offense, 'swing under 5 points or missing'
-FROM big_moments WHERE abs(our_wp_swing) < 5 OR our_wp_swing IS NULL
+SELECT season, week, team, offense, 'swing under 4.5 points or missing'
+FROM big_moments WHERE abs(our_wp_swing) < 4.5 OR our_wp_swing IS NULL
 UNION ALL
 SELECT season, week, team, offense, 'offense not in the game'
 FROM big_moments WHERE offense NOT IN (team, opponent)
