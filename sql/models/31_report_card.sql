@@ -540,7 +540,7 @@ JOIN m USING (season, week, team)
 LEFT JOIN qb_change q USING (season, week, team);
 
 -- report_card_plays: the plays each graded call was judged on, one row per
--- call x play. The report card's big moments (42_big_moments.sql) use it to
+-- call x play. The report card's big moments (44_big_moments.sql) use it to
 -- say which call a big swing fell under. The filters repeat the graders above
 -- (c_identity ... c_redzone): change one, change both.
 -- test_report_card_plays_match checks the counts against "What happened".

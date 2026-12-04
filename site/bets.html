@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Betting trends · NFL Opponent Scout</title>
+<meta name="description" content="This week's NFL picks rated by how likely they are to hit, the trends that line up behind them, the totals where the model has beaten the price, and player prop streaks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Betting trends: one scroll, read top to bottom. Same tokens and type as scout.html.
+   Blue = a trend agrees with the pick, orange = it disagrees, grey = no lean
+   (blue/orange rather than green/red, so the two read apart for everyone). */
+:root {
+  --paper: #f6f7f9; --card: #ffffff; --ink: #141a26; --ink2: #3d4556; --muted: #5c6577; --rule: #dde1e8;
+  --soft: #eef1f5; --accent: #c83803; --hi: #fff1e8;
+  --yes: #2058b8; --yes-bg: #e6eefb; --yes-bd: #b8cdf0;
+  --no: #a3470a; --no-bg: #fdf1e8; --no-bd: #efc29f;
+  --none: #5c6577; --none-bg: #f1f3f6; --none-bd: #dde1e8;
+  --bar-hit: #2563c9; --bar-miss: #c3c9d4;
+  --edge-bg: #141a26; --edge-ink: #f2f4f7; --edge-muted: #aab3c2; --edge-card: #1e2533; --edge-rule: #2f3849;
+  --display: "Saira Condensed", "Arial Narrow", Arial, sans-serif;
+  --body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: var(--body);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #0f131b; --card: #161c27; --ink: #e9ecf1; --ink2: #c3cad6; --muted: #9aa3b3; --rule: #2a3242;
+  --soft: #1f2633; --accent: #ff6b2c; --hi: #2a1d16;
+  --yes: #8db4ff; --yes-bg: #1a2a47; --yes-bd: #2d4a7c;
+  --no: #ffab6e; --no-bg: #3a2416; --no-bd: #6b3d1f;
+  --none: #9aa3b3; --none-bg: #1f2633; --none-bd: #2a3242;
+  --bar-hit: #5b93f0; --bar-miss: #3a4356;
+  --edge-bg: #070a10; --edge-card: #131a26; --edge-rule: #263044; color-scheme: dark } }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 14px; line-height: 1.45; -webkit-text-size-adjust: 100%; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono, .pstats b, .rrow .n, .bars .b span, .card .note b { font-family: var(--body); font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.muted { color: var(--muted); }
+
+/* Top bar */
+.bar { background: var(--card); border-bottom: 1px solid var(--rule); position: sticky; top: 0; z-index: 10; }
+.bar .wrap { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding-block: 10px; }
+.brand { font-family: var(--display); font-weight: 700; font-size: 18px; letter-spacing: .04em; text-transform: uppercase; margin-right: auto; text-decoration: none; }
+.brand b { color: var(--accent); }
+.views { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.views a { padding: 7px 12px; font-weight: 500; font-size: 13px; text-decoration: none; color: var(--muted); }
+.views a + a { border-left: 1px solid var(--rule); }
+.views a[aria-current="page"] { background: var(--ink); color: var(--card); }
+.ctl { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+select { font: 500 13px var(--body); color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 8px; min-height: 34px; }
+
+/* Hero */
+.hero { padding-top: 28px; padding-bottom: 8px; display: grid; gap: 18px; }
+.eyebrow { font-size: 13px; font-weight: 600; color: var(--accent); }
+h1 { font-family: var(--display); font-size: clamp(34px, 6vw, 52px); line-height: .95; margin: 4px 0 0; text-transform: uppercase; letter-spacing: .02em; }
+.lead { font-size: 16px; color: var(--ink2); margin: 10px 0 0; max-width: 720px; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.kpi { display: block; background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; text-decoration: none; }
+.kpi:hover { border-color: var(--muted); }
+.kpi .k { font-size: 12px; color: var(--muted); }
+.kpi .v { font-family: var(--display); font-weight: 700; font-size: 30px; line-height: 1.1; }
+.kpi .s { font-size: 12px; color: var(--ink2); }
+.kpi.dark { background: var(--edge-bg); border-color: var(--edge-bg); color: var(--edge-ink); }
+.kpi.dark .k, .kpi.dark .s { color: var(--edge-muted); }
+
+/* Section jump bar */
+.jump { position: sticky; top: var(--bar-h, 55px); z-index: 9; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--rule); }
+.jump .wrap { display: flex; gap: 6px; overflow-x: auto; padding-block: 8px; scrollbar-width: none; }
+.jump a { flex: none; font-size: 13px; font-weight: 500; text-decoration: none; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--card); color: var(--ink2); }
+.jump a.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+
+section { padding-top: 36px; scroll-margin-top: 110px; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; margin-bottom: 14px; }
+h2 { font-family: var(--display); font-size: 28px; line-height: 1; margin: 0; text-transform: uppercase; letter-spacing: .03em; }
+.sec-head p { margin: 6px 0 0; color: var(--muted); max-width: 640px; }
+
+/* Stars, price and the trend meter */
+.stars { color: var(--accent); letter-spacing: 2px; font-size: 16px; white-space: nowrap; }
+.stars .off { color: var(--rule); }
+.price { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.price.value { background: var(--yes-bg); color: var(--yes); }
+.price.fair { background: var(--none-bg); color: var(--ink2); }
+.price.pricey { background: var(--no-bg); color: var(--no); }
+.meter { display: grid; gap: 6px; }
+.meter .lbl { font-size: 12px; font-weight: 600; }
+.meter .lbl span { font-weight: 400; color: var(--muted); }
+.segs { display: flex; gap: 3px; }
+.segs i { flex: 1; height: 6px; border-radius: 3px; background: var(--none-bd); }
+.segs i.agree { background: var(--yes); }
+.segs i.against { background: #e07a3a; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0; list-style: none; }
+.chip { font-size: 12px; padding: 3px 8px; border-radius: 6px; border: 1px dashed var(--none-bd); background: transparent; color: var(--muted); }
+.chip.agree { border-style: solid; border-color: var(--yes-bd); background: var(--yes-bg); color: var(--yes); }
+.chip.against { border-style: solid; border-color: var(--no-bd); background: var(--no-bg); color: var(--no); }
+.chip b { font-weight: 600; }
+
+/* Pick cards */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+.card .pick { font-family: var(--display); font-weight: 700; font-size: 26px; line-height: 1.05; }
+.card .pick small { font-family: var(--body); font-size: 13px; font-weight: 500; color: var(--muted); text-transform: none; letter-spacing: 0; }
+.card .rate { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.card .hit { font-weight: 600; }
+.card .note { font-size: 13px; color: var(--ink2); margin: 0; }
+.card .note b { font-family: var(--mono); font-weight: 500; }
+.empty { background: var(--card); border: 1px dashed var(--rule); border-radius: 12px; padding: 22px; color: var(--muted); text-align: center; }
+
+/* High-profit edges: a dark band, so it reads as its own thing */
+.edges { background: var(--edge-bg); color: var(--edge-ink); margin-top: 40px; padding: 30px 0 34px; }
+.edges section { padding-top: 0; }
+.edges h2 { color: var(--edge-ink); }
+.edges .sec-head p { color: var(--edge-muted); }
+.edges .meter .lbl span { color: var(--edge-muted); }
+.edges .card { background: var(--edge-card); border-color: var(--edge-rule); color: var(--edge-ink); }
+.edges .card .meta, .edges .card .pick small { color: var(--edge-muted); }
+.edges .chip.none { color: var(--edge-muted); border-color: var(--edge-rule); }
+.edges .card .note { color: #cfd6e2; }
+.edges .tier { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #ff6b2c; color: #1a0d05; }
+.edges .tier.edge { background: #ffd2b8; }
+.gapbar { position: relative; height: 34px; margin: 4px 6px 0; }
+.gapbar .track { position: absolute; left: 0; right: 0; top: 15px; height: 4px; border-radius: 2px; background: var(--edge-rule); }
+.gapbar .span { position: absolute; top: 15px; height: 4px; border-radius: 2px; background: #ff6b2c; }
+.gapbar .dot { position: absolute; top: 9px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; border: 3px solid var(--edge-card); }
+.gapbar .dot.line { background: var(--edge-muted); }
+.gapbar .dot.w2 { background: #ff6b2c; }
+.gapbar .tag { position: absolute; top: -4px; transform: translateX(-50%); font-size: 11px; color: var(--edge-muted); white-space: nowrap; }
+.gapbar .tag.below { top: 27px; }
+.edge-proof { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.edge-proof > div { border: 1px solid var(--edge-rule); border-radius: 10px; padding: 10px 12px; }
+.edge-proof .v { font-family: var(--display); font-size: 24px; font-weight: 700; }
+.edge-proof .k { font-size: 12px; color: var(--edge-muted); }
+.edges .empty { background: transparent; border-color: var(--edge-rule); color: var(--edge-muted); }
+
+/* Every game */
+.slate { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+.day { padding: 8px 16px; background: var(--soft); font-size: 13px; font-weight: 600; color: var(--muted); }
+.game { border-top: 1px solid var(--rule); }
+.game summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 190px minmax(0, 1fr) minmax(0, 1fr) 20px; gap: 12px; align-items: center; padding: 12px 16px; }
+.game summary::-webkit-details-marker { display: none; }
+.game summary:hover { background: var(--soft); }
+.game .who { font-weight: 600; }
+.game .who small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.gp { display: grid; gap: 3px; min-width: 0; }
+.gp .row { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.gp .l { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gp .k { font-size: 12px; color: var(--muted); }
+.gp .segs { max-width: 168px; margin-top: 2px; }
+.gp .stars { font-size: 13px; letter-spacing: 1px; }
+.chev { width: 20px; height: 20px; color: var(--muted); transition: transform .15s; }
+.game[open] .chev { transform: rotate(180deg); }
+.game .more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 4px 16px 16px 218px; }
+.game .more h4 { margin: 0 0 6px; font-size: 13px; }
+.game .more p { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+
+/* Prop streaks */
+.filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: var(--card); }
+.seg button { border: 0; background: none; padding: 7px 12px; min-height: 36px; font-size: 13px; font-weight: 500; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.seg button + button { border-left: 1px solid var(--rule); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--card); }
+.pcard .who { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pcard .who b { font-size: 15px; }
+.pcard .who span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.pcard .pick { font-size: 24px; }
+.bars { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; height: 128px; align-items: end; padding-bottom: 18px; }
+.bars .b { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 2px; min-width: 0; }
+.bars .b span { position: relative; z-index: 2; font-family: var(--mono); font-size: 11px; color: var(--ink2); background: var(--card); border-radius: 3px; padding: 0 2px; line-height: 1.3; }
+.bars .b i { display: block; width: 100%; max-width: 30px; border-radius: 4px 4px 0 0; background: var(--bar-miss); }
+.bars .b.hit i { background: var(--bar-hit); }
+.bars .b em { position: absolute; bottom: 0; font-style: normal; font-size: 11px; color: var(--muted); }
+.bars .line { position: absolute; z-index: 1; left: -4px; right: -4px; border-top: 2px dashed var(--accent); pointer-events: none; }
+.pstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; text-align: center; border-block: 1px solid var(--rule); padding: 8px 0; }
+.pstats div { padding: 0 4px; }
+.pstats div + div { border-left: 1px solid var(--rule); }
+.pstats b { display: block; font-size: 17px; font-weight: 600; }
+.pstats span { font-size: 11px; color: var(--muted); }
+.showmore { display: flex; justify-content: center; margin-top: 14px; }
+.btn { border: 1px solid var(--rule); background: var(--card); border-radius: 8px; padding: 9px 16px; min-height: 40px; font-weight: 600; cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.preview-note { margin-top: 12px; font-size: 12px; color: var(--muted); }
+
+/* Record */
+.rec { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.rec .card h3 { margin: 0; font-family: var(--display); font-size: 20px; text-transform: uppercase; letter-spacing: .03em; }
+.rec .card > p { margin: 0; font-size: 12px; color: var(--muted); }
+.rrow { display: grid; grid-template-columns: 86px minmax(0, 1fr) 74px; gap: 10px; align-items: center; }
+.rrow .track { height: 14px; background: var(--soft); border-radius: 4px; overflow: hidden; position: relative; }
+.rrow .fill { height: 100%; border-radius: 4px; background: var(--bar-hit); }
+.rrow .zero { position: absolute; top: -3px; bottom: -3px; left: 50%; border-left: 1px solid var(--muted); }
+.rrow .neg { position: absolute; top: 0; bottom: 0; right: 50%; background: #e07a3a; border-radius: 4px 0 0 4px; }
+.rrow .pos { position: absolute; top: 0; bottom: 0; left: 50%; background: var(--bar-hit); border-radius: 0 4px 4px 0; }
+.rrow .n { font-size: 13px; text-align: right; }
+.rrow .n small { display: block; color: var(--muted); font-size: 11px; }
+.rec-foot { margin-top: 12px; font-size: 12px; color: var(--muted); }
+
+footer { padding: 40px 0 calc(40px + env(safe-area-inset-bottom, 0px)); color: var(--muted); font-size: 12px; }
+footer p { max-width: 820px; margin: 0 0 8px; }
+
+@media (max-width: 860px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game summary { grid-template-columns: minmax(0, 1fr) 20px; }
+  .game summary .gp { grid-column: 1 / 2; }
+  .game summary .chev { grid-row: 1; grid-column: 2; }
+  .game .more { grid-template-columns: minmax(0, 1fr); padding-left: 16px; }
+  .rec { grid-template-columns: minmax(0, 1fr); }
+  .edge-proof { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .bar { position: static; }
+  .bar .wrap { gap: 8px 10px; }
+  .jump { top: 0; }
+  section { scroll-margin-top: 60px; }
+  .filters { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
+  .filters .seg { flex: none; }
+  .brand { font-size: 16px; }
+  .views a { padding: 7px 9px; }
+  .hero { padding-top: 20px; }
+  .lead { font-size: 15px; }
+  .kpi .v { font-size: 26px; }
+  h2 { font-size: 24px; }
+}
+</style>
+</head>
+<body>
+
+<div class="bar" id="bar"><div class="wrap">
+  <a class="brand" href="./">NFL <b>Opponent</b> Scout</a>
+  <nav class="views" aria-label="Views"><a href="scout.html">Live scouting</a><a href="bets.html" aria-current="page">Betting trends</a><a href="archive.html">Archive</a></nav>
+  <label class="ctl" for="week" id="week-wrap">Week <select id="week"></select></label>
+</div></div>
+
+<main id="app"><div class="wrap"><p class="empty" style="margin-top:32px">Loading this week's trends…</p></div></main>
+
+<footer class="wrap">
+  <p><strong>How to read this.</strong> Stars rate a pick from 1 to 5. They start from how likely it is to hit (W2's chance and the market's, averaged) and how much better that is than the price asks; a starting quarterback out or changing caps a pick at 1 star, because W2 does not price it. The price tag compares the hit chance with the chance the odds need: Value is 2+ points better, Fair within 2, Pricey 2+ worse. "A loss costs N wins" is how many wins at this price it takes to make up one loss at the same stake.</p>
+  <p><strong>Trends.</strong> Every pick is checked against the same six trends: for a moneyline the model, the market, each side's offense and defense rank (EPA per play, before this week), the last four games and quarterback news; for a total the model, the size of the gap, both teams' over records this season and lately, the two offenses and outdoor wind or rain. Blue agrees with the pick, orange disagrees, grey has no lean. Prop streaks compare each game this season with this week's line.</p>
+  <p><strong>High-profit edges</strong> are the only spot where the backtests found a profit: W2's total 6+ points off the line (2020-2024 walk-forward: 153 bets, +11% at -110). Anything else moves there only after it proves itself the same way. Records count every pick locked before kickoff; weeks 1-10 of 2026 were run after the fact and are marked. These are trends for information, not betting advice: bet small, flat stakes, never more than you can lose.</p>
+  <p>Must be 21+ to bet where legal. Gambling problem? Call 1-800-GAMBLER.</p>
+  <p id="foot-meta"></p>
+</footer>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const state = { bets: null, preds: null, propSide: "all", propMarket: "all", propMin: 3, propShow: 12, recLive: false };
+  const MARKET = { rec_yds: "Receiving yds", receptions: "Receptions", rush_yds: "Rushing yds", pass_yds: "Passing yds" };
+  const MARKET_SHORT = { rec_yds: "rec yds", receptions: "catches", rush_yds: "rush yds", pass_yds: "pass yds" };
+  const TEAM = { ARI: "Cardinals", ATL: "Falcons", BAL: "Ravens", BUF: "Bills", CAR: "Panthers", CHI: "Bears", CIN: "Bengals", CLE: "Browns", DAL: "Cowboys", DEN: "Broncos", DET: "Lions", GB: "Packers", HOU: "Texans", IND: "Colts", JAX: "Jaguars", KC: "Chiefs", LA: "Rams", LAC: "Chargers", LV: "Raiders", MIA: "Dolphins", MIN: "Vikings", NE: "Patriots", NO: "Saints", NYG: "Giants", NYJ: "Jets", PHI: "Eagles", PIT: "Steelers", SEA: "Seahawks", SF: "49ers", TB: "Buccaneers", TEN: "Titans", WAS: "Commanders" };
+
+  // ---- small formatters ----
+  const pct = x => x == null ? "–" : Math.round(100 * x) + "%";
+  const odds = p => p == null ? "" : (p > 0 ? "+" : "") + Math.round(p);
+  const starHtml = n => `<span class="stars" role="img" aria-label="${n} of 5 stars">${"★".repeat(n)}<span class="off">${"★".repeat(5 - n)}</span></span>`;
+  const priceTag = p => {
+    if (p.edge == null) return "";
+    const [cls, word] = p.edge >= 0.02 ? ["value", "Value"] : p.edge >= -0.02 ? ["fair", "Fair"] : ["pricey", "Pricey"];
+    return `<span class="price ${cls}" title="The price breaks even at ${pct(p.break_even)}; this pick hits about ${pct(p.hit_chance)}">${word} · break-even ${pct(p.break_even)}</span>`;
+  };
+  // Wins at this price it takes to make up one loss at the same stake.
+  const lossCost = price => price == null ? null : price < 0 ? Math.abs(price) / 100 : 100 / price;
+  const isEdge = p => p.market === "total" && p.gap >= 6;
+  const agreeCount = t => (t || []).filter(x => x.lean === "agree").length;
+  const meter = (trends, compact) => {
+    const t = trends || [];
+    const order = { agree: 0, none: 1, against: 2 };
+    const segs = t.slice().sort((a, b) => order[a.lean] - order[b.lean]).map(x => `<i class="${x.lean}"></i>`).join("");
+    const a = agreeCount(t), x = t.filter(z => z.lean === "against").length;
+    if (compact) return `<div class="segs" role="img" aria-label="${a} of ${t.length} trends agree">${segs}</div>`;
+    return `<div class="meter"><div class="lbl">${a} of ${t.length} trends agree${x ? ` <span>· ${x} against</span>` : ""}</div><div class="segs" aria-hidden="true">${segs}</div></div>`;
+  };
+  const chips = trends => `<ul class="chips">${(trends || []).map(t =>
+    `<li class="chip ${t.lean}"><span class="sr">${t.lean === "agree" ? "Agrees" : t.lean === "against" ? "Disagrees" : "No lean"}: </span>${t.lean === "agree" ? "✓ " : t.lean === "against" ? "✗ " : ""}${esc(t.label)}</li>`).join("")}</ul>`;
+
+  const gameOf = id => (state.bets.games || []).find(g => g.game_id === id) || {};
+  const kickoff = g => {
+    if (!g.gameday) return "";
+    const d = new Date(`${g.gameday}T12:00:00`);
+    const day = d.toLocaleDateString("en-US", { weekday: "short" });
+    if (!g.gametime) return day;
+    let [h, m] = g.gametime.split(":").map(Number);
+    const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12;
+    return `${day} ${h}:${String(m).padStart(2, "0")} ${ap} ET`;
+  };
+  const matchup = g => g.away_team ? `${g.away_team} at ${g.home_team}` : "";
+  const started = g => {
+    if (!g.gameday || !g.gametime) return false;
+    const now = new Date().toLocaleString("sv-SE", { timeZone: "America/New_York" }).slice(0, 16);
+    return `${g.gameday} ${g.gametime}` <= now;
+  };
+
+  // ---- pick card ----
+  function pickCard(p, opts = {}) {
+    const g = gameOf(p.game_id);
+    const cost = lossCost(p.price);
+    const odds2 = p.market === "moneyline"
+      ? `W2 ${pct(p.w2_chance)} · market ${pct(p.market_chance)}`
+      : `W2 total ${p.w2_total} · line ${p.pick_line}`;
+    const label = p.market === "moneyline" ? `${esc(TEAM[p.pick_team] || p.pick_team)} <small>to win ${odds(p.price)}</small>`
+      : `${esc(p.pick_label)} <small>${odds(p.price)}</small>`;
+    return `<article class="card">
+      <div class="meta"><span>${esc(matchup(g))} · ${p.market === "moneyline" ? "Moneyline" : "Total"}</span><span>${esc(kickoff(g))}${started(g) ? " · started" : ""}</span></div>
+      <div class="pick">${label}</div>
+      <div class="rate">${starHtml(p.stars)}<span class="hit">Hits ${pct(p.hit_chance)}</span>${priceTag(p)}</div>
+      <p class="note">${esc(odds2)}${cost != null ? ` · a loss costs <b>${cost.toFixed(1)}</b> wins` : ""}</p>
+      ${meter(p.trends)}
+      ${chips(p.trends)}
+    </article>`;
+  }
+
+  // ---- record from predictions-<season>.json ----
+  function gradedPicks(preds) {
+    const out = [];
+    for (const g of (preds && preds.games) || []) {
+      if (g.w2_ml_stars && (g.w2_ml_result === "W" || g.w2_ml_result === "L"))
+        out.push({ market: "moneyline", stars: g.w2_ml_stars, result: g.w2_ml_result, price: g.w2_ml_price, live: true });
+      if (g.w2_total_stars && (g.w2_total_result === "W" || g.w2_total_result === "L"))
+        out.push({ market: "total", stars: g.w2_total_stars, result: g.w2_total_result, price: -110, live: true,
+                   gap: g.w2_total != null && g.w2_total_line != null ? Math.abs(g.w2_total - g.w2_total_line) : null });
+    }
+    for (const b of (preds && preds.backfill) || []) {
+      if (b.result !== "W" && b.result !== "L") continue;
+      const m = /\(([+-]\d+)\)/.exec(b.pick_label || "");
+      out.push({ market: b.market, stars: b.stars, result: b.result, price: m ? +m[1] : -110, live: false, gap: b.gap });
+    }
+    return out;
+  }
+  const profit = r => r.result !== "W" ? -1 : r.price > 0 ? r.price / 100 : 100 / Math.abs(r.price);
+  function tally(rows) {
+    const w = rows.filter(r => r.result === "W").length, l = rows.length - w;
+    return { w, l, n: rows.length, hit: rows.length ? w / rows.length : null, roi: rows.length ? rows.reduce((s, r) => s + profit(r), 0) / rows.length : null };
+  }
+
+  // ---- sections ----
+  function heroHtml(b, picks, edges, props) {
+    const all = gradedPicks(state.preds);
+    const t3 = tally(all.filter(r => r.stars >= 3));
+    const top = picks.filter(p => p.stars >= 3 && !isEdge(p));
+    const streaks = props.filter(p => p.streak >= 3);
+    return `<div class="wrap hero">
+      <div>
+        <div class="eyebrow">${b.season} · Week ${b.week} · updated ${esc(b.updated)}</div>
+        <h1>Betting trends</h1>
+        <p class="lead">Stars rate how likely a pick is to hit. Each card shows how many of six trends back it and the win rate its price needs to break even. Bet flat stakes and skip the parlays: the aim is small, steady gains.</p>
+      </div>
+      <div class="kpis">
+        <a class="kpi" href="#top-picks"><div class="k">Top picks this week</div><div class="v">${top.length}</div><div class="s">3 stars or more, outside the edges</div></a>
+        <a class="kpi dark" href="#edges"><div class="k">High-profit edges</div><div class="v">${edges.length}</div><div class="s">totals 6+ off the line</div></a>
+        <a class="kpi" href="#props"><div class="k">Prop streaks</div><div class="v">${streaks.length}</div><div class="s">3+ games in a row vs this week's line</div></a>
+        <a class="kpi" href="#record"><div class="k">3★+ picks this season</div><div class="v">${t3.n ? `${t3.w}-${t3.l}` : "–"}</div><div class="s">${t3.n ? `hit ${pct(t3.hit)} · ROI ${(t3.roi >= 0 ? "+" : "") + (100 * t3.roi).toFixed(1)}%` : "no graded picks yet"}</div></a>
+      </div>
+    </div>`;
+  }
+
+  function topPicksHtml(picks) {
+    const top = picks.filter(p => p.stars >= 3 && !isEdge(p))
+      .sort((a, b) => b.stars - a.stars || agreeCount(b.trends) - agreeCount(a.trends) || b.hit_chance - a.hit_chance);
+    const body = top.length ? `<div class="grid">${top.map(p => pickCard(p)).join("")}</div>`
+      : `<p class="empty">No other pick rates 3 stars this week. The full slate is below.</p>`;
+    return `<section id="top-picks" class="wrap">
+      <div class="sec-head"><div><h2>Top picks</h2><p>Every pick rated 3 stars or more, best first. Stars say how likely it is to hit; the tag beside them compares that to the price's break-even. Totals far from the line have their own section below.</p></div></div>
+      ${body}
+    </section>`;
+  }
+
+  function gapBar(p) {
+    const lo = Math.min(p.pick_line, p.w2_total) - 4, hi = Math.max(p.pick_line, p.w2_total) + 4;
+    const x = v => (100 * (v - lo) / (hi - lo)).toFixed(1);
+    const a = Math.min(x(p.pick_line), x(p.w2_total)), w = Math.abs(x(p.pick_line) - x(p.w2_total));
+    return `<div class="gapbar" role="img" aria-label="Line ${p.pick_line}, W2 ${p.w2_total}">
+      <div class="track"></div><div class="span" style="left:${a}%;width:${w}%"></div>
+      <div class="dot line" style="left:${x(p.pick_line)}%"></div><div class="dot w2" style="left:${x(p.w2_total)}%"></div>
+      <span class="tag" style="left:${x(p.pick_line)}%">Line ${p.pick_line}</span>
+      <span class="tag below" style="left:${x(p.w2_total)}%">W2 ${p.w2_total}</span>
+    </div>`;
+  }
+
+  function edgesHtml(edges) {
+    const all = gradedPicks(state.preds).filter(r => r.market === "total" && r.gap != null && r.gap >= 6);
+    const t = tally(all);
+    const cards = edges.map(p => {
+      const g = gameOf(p.game_id);
+      const tier = p.gap >= 9 ? `<span class="tier">Strong · ${p.gap} off</span>` : `<span class="tier edge">Edge · ${p.gap} off</span>`;
+      return `<article class="card">
+        <div class="meta"><span>${esc(matchup(g))} · Total</span><span>${esc(kickoff(g))}${started(g) ? " · started" : ""}</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="pick">${esc(p.pick_label)} <small>${odds(p.price)}</small></div>${tier}</div>
+        ${gapBar(p)}
+        <div class="rate">${starHtml(p.stars)}<span class="hit">Hits ${pct(p.hit_chance)}</span><span class="price value">Edge +${(100 * p.edge).toFixed(1)} pts · break-even ${pct(p.break_even)}</span></div>
+        ${meter(p.trends)}
+        ${chips((p.trends || []).filter(t => t.trend !== "model" && t.trend !== "edge"))}
+      </article>`;
+    }).join("");
+    return `<div class="edges"><section id="edges" class="wrap">
+      <div class="sec-head"><div><h2>High-profit edges</h2><p>Where the backtests found money, not just winners: W2's total 6 or more points off the line. Fewer stars than the top picks, better prices. Anything else joins this list only after it proves itself the same way.</p></div></div>
+      ${edges.length ? `<div class="grid">${cards}</div>` : `<p class="empty">No total is 6+ points off the line this week.</p>`}
+      <div class="edge-proof">
+        <div><div class="v">+11%</div><div class="k">return, 2020-2024 backtest (153 bets at -110)</div></div>
+        <div><div class="v">57% · 62%</div><div class="k">hit rate at 6-9 and 9+ points off, 2019-2024</div></div>
+        <div><div class="v">${t.n ? `${t.w}-${t.l}` : "–"}</div><div class="k">${t.n ? `this season (${pct(t.hit)}, ROI ${(t.roi >= 0 ? "+" : "") + (100 * t.roi).toFixed(0)}% at -110)` : "this season: none graded yet"}</div></div>
+      </div>
+    </section></div>`;
+  }
+
+  function slateHtml(picks) {
+    const byGame = new Map();
+    for (const p of picks) { if (!byGame.has(p.game_id)) byGame.set(p.game_id, {}); byGame.get(p.game_id)[p.market] = p; }
+    const games = (state.bets.games || []).filter(g => byGame.has(g.game_id));
+    let lastDay = "", rows = "";
+    for (const g of games) {
+      const day = new Date(`${g.gameday}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+      if (day !== lastDay) { rows += `<div class="day">${esc(day)}</div>`; lastDay = day; }
+      const { moneyline: ml, total: tot } = byGame.get(g.game_id);
+      const cell = (p, k) => !p ? `<div class="gp"><span class="k">${k}</span><span class="l muted">–</span></div>` :
+        `<div class="gp"><span class="k">${k}</span><div class="row"><span class="l">${esc(p.market === "moneyline" ? `${p.pick_team} ${odds(p.price)}` : p.pick_label)}</span>${starHtml(p.stars)}</div>${meter(p.trends, true)}</div>`;
+      const more = p => !p ? "" : `<div><h4>${esc(p.market === "moneyline" ? `${p.pick_team} to win ${odds(p.price)}` : p.pick_label)} · hits ${pct(p.hit_chance)} ${priceTag(p)}</h4>${chips(p.trends)}<p>${(p.reasons || []).filter(r => !/^(Wins about|W2 total|Offenses )/.test(r) && !/ offense \d+ vs /.test(r)).map(r => esc(r.replace("(needs ", "(break-even "))).join(" · ")}</p></div>`;
+      rows += `<details class="game"><summary>
+          <div class="who">${esc(matchup(g))}<small>${esc(kickoff(g))}${g.roof === "outdoor" && g.wind_mph != null ? ` · wind ${Math.round(g.wind_mph)} mph` : g.roof && g.roof !== "outdoor" ? " · indoors" : ""}</small></div>
+          ${cell(ml, "Moneyline")}${cell(tot, "Total")}
+          <svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </summary><div class="more">${more(ml)}${more(tot)}</div></details>`;
+    }
+    return `<section id="slate" class="wrap">
+      <div class="sec-head"><div><h2>Every game</h2><p>W2's moneyline and total pick for every game, with its stars and how many trends agree. Tap a game for the trends and the reasons.</p></div></div>
+      <div class="slate">${rows || `<p class="empty">No picks yet this week: they appear once W2 has run and the lines are up.</p>`}</div>
+    </section>`;
+  }
+
+  function propCard(p) {
+    const log = (p.log || []).slice(-8);
+    const top = Math.max(p.line * 1.7, ...log.map(x => x.value)) || 1;
+    const h = v => Math.max(3, Math.round(88 * v / top));   // px, of an 88px bar area
+    const over = p.streak_side === "over";
+    const bars = log.map(x => {
+      const hit = over ? x.value > p.line : x.value < p.line;
+      return `<div class="b${hit ? " hit" : ""}"><span>${Math.round(x.value)}</span><i style="height:${h(x.value)}px"></i><em>Wk ${x.week}</em></div>`;
+    }).join("");
+    // Bars stand on an 18px row of week labels.
+    const lineY = 18 + h(p.line);
+    return `<article class="card pcard">
+      <div class="who"><b>${esc(p.player)}</b><span>${esc(p.team)} ${esc(p.position)} · vs ${esc(p.opponent)}</span></div>
+      <div class="pick">${over ? "Over" : "Under"} ${p.line} <small>${esc(MARKET[p.market] || p.market)}</small></div>
+      <div class="bars" role="img" aria-label="Last ${log.length} games: ${log.map(x => Math.round(x.value)).join(", ")}; line ${p.line}">${bars}<div class="line" style="bottom:${lineY}px"></div></div>
+      <div class="pstats">
+        <div><b>${p.streak}</b><span>straight ${esc(p.streak_side)}</span></div>
+        <div><b>${p.last10_hits}/${p.last10_games}</b><span>last 10</span></div>
+        <div><b>${p.season_hits}/${p.season_games}</b><span>season</span></div>
+      </div>
+      ${meter(p.trends)}
+      ${chips(p.trends.filter(t => t.trend !== "streak"))}
+    </article>`;
+  }
+
+  function propsHtml(props) {
+    const markets = ["all", ...Object.keys(MARKET).filter(m => props.some(p => p.market === m))];
+    const list = props.filter(p => p.streak >= state.propMin
+      && (state.propSide === "all" || p.streak_side === state.propSide)
+      && (state.propMarket === "all" || p.market === state.propMarket))
+      .sort((a, b) => b.streak - a.streak || agreeCount(b.trends) - agreeCount(a.trends) || b.last10_hits / b.last10_games - a.last10_hits / a.last10_games);
+    const seg = (key, opts) => `<div class="seg" role="group">${opts.map(([v, l]) =>
+      `<button type="button" data-f="${key}" data-v="${v}" aria-pressed="${String(state[key]) === String(v)}">${l}</button>`).join("")}</div>`;
+    const fetched = props.reduce((m, p) => p.fetched_at > m ? p.fetched_at : m, "");
+    return `<section id="props" class="wrap">
+      <div class="sec-head"><div><h2>Prop streaks</h2><p>Players who cleared this week's line in 3 or more straight games. Bars are his last games; the dashed line is this week's number. A streak alone is not a pick: about 1 line in 4 shows one by chance, so look for the trends that back it.</p></div></div>
+      ${props.length ? `<div class="filters">
+        ${seg("propSide", [["all", "All"], ["over", "Overs"], ["under", "Unders"]])}
+        ${seg("propMarket", markets.map(m => [m, m === "all" ? "Every stat" : MARKET_SHORT[m]]))}
+        ${seg("propMin", [[3, "3+ games"], [4, "4+"], [5, "5+"]])}
+      </div>
+      <p class="muted" style="margin:10px 0 12px">${list.length} streak${list.length === 1 ? "" : "s"} · lines are the median across sportsbooks${fetched ? `, pulled ${esc(fetched.slice(0, 10))}` : ""}</p>
+      ${list.length ? `<div class="grid">${list.slice(0, state.propShow).map(propCard).join("")}</div>` : `<p class="empty">No streak matches these filters.</p>`}
+      ${list.length > state.propShow ? `<div class="showmore"><button type="button" class="btn" id="more-props">Show ${Math.min(12, list.length - state.propShow)} more</button></div>` : ""}`
+      : `<p class="empty">Prop lines arrive with the Thursday and Saturday pulls. Streaks show here once this week's lines are in.</p>`}
+    </section>`;
+  }
+
+  function recordHtml() {
+    const rows = gradedPicks(state.preds).filter(r => !state.recLive || r.live);
+    const block = (market, title) => {
+      const rs = rows.filter(r => r.market === market);
+      const lv = [1, 2, 3, 4, 5].map(s => ({ s, t: tally(rs.filter(r => r.stars === s)) })).filter(x => x.t.n);
+      if (!lv.length) return `<div class="card"><h3>${title}</h3><p>No graded picks yet.</p></div>`;
+      const hit = lv.map(({ s, t }) => `<div class="rrow">${starHtml(s).replace('class="stars"', 'class="stars" style="font-size:12px;letter-spacing:1px"')}<div class="track"><div class="fill" style="width:${(100 * t.hit).toFixed(0)}%"></div></div><div class="n">${pct(t.hit)}<small>${t.w}-${t.l}</small></div></div>`).join("");
+      const roi = lv.map(({ s, t }) => {
+        const w = Math.min(50, Math.abs(100 * t.roi) * 2.5).toFixed(1);
+        return `<div class="rrow">${starHtml(s).replace('class="stars"', 'class="stars" style="font-size:12px;letter-spacing:1px"')}<div class="track">${t.roi < 0 ? `<div class="neg" style="width:${w}%"></div>` : `<div class="pos" style="width:${w}%"></div>`}<div class="zero"></div></div><div class="n">${(t.roi >= 0 ? "+" : "") + (100 * t.roi).toFixed(1)}%<small>${t.n} pick${t.n === 1 ? "" : "s"}</small></div></div>`;
+      }).join("");
+      return `<div class="card"><h3>${title}</h3>
+        <p>How often it hit</p>${hit}
+        <p style="margin-top:6px">What it paid, per 1 unit staked</p>${roi}</div>`;
+    };
+    return `<section id="record" class="wrap">
+      <div class="sec-head"><div><h2>The record</h2><p>Hitting and paying are different things: a heavy favorite can win most weeks and still lose money. Both are shown, by star level, for every graded pick this season.</p></div>
+        <div class="seg" role="group" aria-label="Which picks"><button type="button" data-rec="all" aria-pressed="${!state.recLive}">All of 2026</button><button type="button" data-rec="live" aria-pressed="${state.recLive}">Live picks only</button></div></div>
+      <div class="rec">${block("moneyline", "Moneyline")}${block("total", "Totals")}</div>
+      <p class="rec-foot">${state.recLive ? "Only picks locked before kickoff (from week 11)." : "Weeks 1-10 were run after the fact with the same rules; from week 11 every pick was locked before kickoff."} Totals are graded at -110 when the price was not saved.</p>
+    </section>`;
+  }
+
+  function render() {
+    const b = state.bets;
+    const picks = b.picks || [], props = b.props || [];
+    const edges = picks.filter(isEdge).sort((a, z) => z.gap - a.gap);
+    $("app").innerHTML = heroHtml(b, picks, edges, props)
+      + `<nav class="jump" aria-label="Sections"><div class="wrap"><a href="#top-picks">Top picks</a><a href="#edges">High-profit edges</a><a href="#slate">Every game</a><a href="#props">Prop streaks</a><a href="#record">The record</a></div></nav>`
+      + topPicksHtml(picks) + edgesHtml(edges) + slateHtml(picks) + `<div id="props-wrap">${propsHtml(props)}</div>` + `<div id="record-wrap">${recordHtml()}</div>`;
+    $("foot-meta").textContent = `Data: nflverse; lines: nflverse schedules and The Odds API. Updated ${b.updated}.`;
+    document.documentElement.style.setProperty("--bar-h", $("bar").offsetHeight + "px");
+    spy();
+  }
+  const rerender = (id, html) => { $(id).innerHTML = html; };
+
+  // Highlight the section in view on the jump bar.
+  let io;
+  function spy() {
+    if (io) io.disconnect();
+    const links = [...document.querySelectorAll(".jump a")];
+    io = new IntersectionObserver(es => {
+      for (const e of es) if (e.isIntersecting) for (const a of links) a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id);
+    }, { rootMargin: "-40% 0px -55% 0px" });
+    for (const a of links) { const s = document.querySelector(a.getAttribute("href")); if (s) io.observe(s); }
+  }
+
+  $("app").addEventListener("click", e => {
+    const f = e.target.closest("[data-f]");
+    if (f) {
+      const k = f.dataset.f; state[k] = k === "propMin" ? +f.dataset.v : f.dataset.v; state.propShow = 12;
+      rerender("props-wrap", propsHtml(state.bets.props || [])); return;
+    }
+    if (e.target.closest("#more-props")) { state.propShow += 12; rerender("props-wrap", propsHtml(state.bets.props || [])); return; }
+    const r = e.target.closest("[data-rec]");
+    if (r) { state.recLive = r.dataset.rec === "live"; rerender("record-wrap", recordHtml()); }
+  });
+
+  async function loadWeek(w) {
+    $("app").innerHTML = `<div class="wrap"><p class="empty" style="margin-top:32px">Loading week ${w.week}…</p></div>`;
+    const file = `bets-${w.season}-week${String(w.week).padStart(2, "0")}.json`;
+    const [bets, preds] = await Promise.all([
+      fetch(`data/${file}`, { cache: "no-cache" }).then(r => r.ok ? r.json() : null),
+      state.preds ? state.preds : fetch(`data/predictions-${w.season}.json`, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null)
+    ]);
+    state.preds = preds;
+    if (!bets) {
+      $("app").innerHTML = `<div class="wrap"><p class="empty" style="margin-top:32px">No betting trends were saved for week ${w.week}. They start with week 13 of 2026.</p></div>`;
+      return;
+    }
+    state.bets = bets;
+    render();
+  }
+
+  (async () => {
+    try {
+      const idx = await (await fetch("data/index.json", { cache: "no-cache" })).json();
+      const weeks = idx.weeks || [];
+      $("week").innerHTML = weeks.map((w, i) => `<option value="${i}">${w.season} Week ${w.week}</option>`).join("");
+      if (weeks.length < 2) $("week-wrap").hidden = true;
+      const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+      const open = weeks.filter(w => w.last_gameday && w.last_gameday >= today);
+      const start = open[open.length - 1] || weeks[0];
+      $("week").value = String(weeks.indexOf(start));
+      $("week").addEventListener("change", e => loadWeek(weeks[+e.target.value]));
+      await loadWeek(start);
+      if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+    } catch (err) {
+      $("app").innerHTML = `<div class="wrap"><p class="empty" style="margin-top:32px">This week's trends didn't load. Refresh the page; if it still fails, the weekly update may not have published yet.</p></div>`;
+      console.error(err);
+    }
+  })();
+})();
+</script>
+</body>
+</html>

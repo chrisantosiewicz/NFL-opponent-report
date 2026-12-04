@@ -55,7 +55,7 @@ SELECT
     pass_location,                 -- left / middle / right (aimed passes only)
     pass_length,                   -- short / deep (deep = 15+ air yards)
 
-    -- For the report card's big moments (42_big_moments.sql): the swing in
+    -- For the report card's big moments (44_big_moments.sql): the swing in
     -- the offense's chance to win (nflverse's model with the betting line)
     -- and what the play was. Never graded.
     vegas_wpa,

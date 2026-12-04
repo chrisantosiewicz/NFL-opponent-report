@@ -4,7 +4,7 @@ One job: hold the published reports, the live scout page and the archive.
 
 | Path | Kind | Written by |
 |---|---|---|
-| `scout.html`, `archive.html`, `index_template.html` | hand-edited pages | people |
+| `scout.html`, `bets.html`, `archive.html`, `index_template.html` | hand-edited pages | people |
 | `index.html` | generated from `index_template.html`: "Who's your favorite team?" logo grid, Bears one-pager + archive | `build_site()` |
 | `reports/` | generated Bears one-pagers (the archive) | `render_report()` |
 | `reports/teams/` | generated one-pagers for every other team, this week only | `render_league_reports()` |
@@ -18,4 +18,4 @@ A home-page logo opens `scout.html?for=<TEAM>#<TEAM>/attack`: the team's attack 
 
 The weekly Action commits `reports/`, `data/`, `notes/drafts/` and `index.html` to `main`, then deploys this folder. Runs from other branches or for another team upload reports as a workflow artifact and publish nothing.
 
-Star picks: `scout.html` has a Star picks box on the Predictions tab, but it stays empty while the stars are tested; the picks and their record are written to `../records/` instead (not published). See [records](../records/CONTEXT.md).
+Betting trends: `bets.html` reads `data/bets-<season>-week<NN>.json` and `data/predictions-<season>.json`. One scroll: top picks (3+ stars outside the edges), high-profit edges (W2's totals 6+ off the line), every game, prop streaks, the record by star level (hit rate and return apart). Rules: [definitions](../_shared/definitions.md), "Trend alignment". `scout.html`'s Predictions tab links to it; its own Star picks box stays empty (the week files carry no picks). See [records](../records/CONTEXT.md).

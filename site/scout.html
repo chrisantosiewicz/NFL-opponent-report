@@ -43,7 +43,8 @@ select:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid
 nav.views { display: inline-flex; }
 nav.views a { font: 600 13px var(--body); text-decoration: none; color: var(--muted); border: 1px solid var(--rule); padding: 6px 12px; }
 nav.views a:first-child { border-radius: 6px 0 0 6px; }
-nav.views a:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+nav.views a:last-child { border-radius: 0 6px 6px 0; }
+nav.views a + a { border-left: 0; }
 nav.views a[aria-current="page"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
 header.top { padding-block: 22px 8px; display: grid; gap: 4px; }
@@ -216,7 +217,7 @@ table.props td b { font-family: var(--mono); font-weight: 500; }
 
 <div class="bar"><div class="wrap">
   <a class="brand" href="./" id="brand" title="Pick your team">Bears <b>Opponent</b> Scout</a>
-  <nav class="views" aria-label="Views"><a href="scout.html" aria-current="page">Live scouting</a><a href="archive.html" id="archive-link">Archive</a></nav>
+  <nav class="views" aria-label="Views"><a href="scout.html" aria-current="page">Live scouting</a><a href="bets.html">Betting trends</a><a href="archive.html" id="archive-link">Archive</a></nav>
   <label class="ctl" for="team">Scouting
     <select id="team"></select></label>
   <div class="ctl" role="group" aria-label="Window" id="span-wrap">
@@ -601,7 +602,8 @@ table.props td b { font-family: var(--mono); font-weight: 500; }
         <p class="muted" style="margin:6px 0 0">Share of games that went over the total.</p></article></section>`;
     const disc = `<p class="disclaimer">Model estimates are for information only and are not betting advice. Must be 21+ to bet where legal. Gambling problem? Call 1-800-GAMBLER.</p>`;
     const extra = game ? `<section class="lead">${injuryBox(d, info, { compact: true })}${injuryBox(d, opp, { compact: true })}</section><div style="margin-bottom:12px">${weatherBox(d, game, team)}</div>` : "";
-    return top + starsHtml(d, team, info, game, preds) + extra + trends + strips + propsHtml(d, team, info, game) + disc;
+    const betsLink = `<p class="box" style="margin:0 0 12px">Star picks for every game, the trends behind them, the high-profit edges and this week's prop streaks: <a href="bets.html"><b>Betting trends</b></a>.</p>`;
+    return top + betsLink + starsHtml(d, team, info, game, preds) + extra + trends + strips + propsHtml(d, team, info, game) + disc;
   }
   // ---- Star picks: 1-5 stars on W2's moneyline and total (39 model); prop leans (40). Dormant while the stars
   // are tested: the week files carry no picks/prop_picks (they go to records/), so starsHtml() returns "".
