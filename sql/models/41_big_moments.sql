@@ -10,6 +10,11 @@
 -- offense was under 5 points 30% of the time; median 6.8). EPA still decides
 -- every verdict; this only shows when the plays happened. Plays nflverse gives
 -- no win probability are left out.
+-- Each call also gets its best moment: the play among the ones it was graded
+-- on that swung our chance to win up the most, 4.5+ points (best_for_calls),
+-- so a close call like Carlson's +4.8 catch (week 12, 2026) shows under the
+-- tight-end call even when bigger plays fill the strip (added Dec 4, 2026).
+-- in_strip marks each offense's top 3. One row per card x play kept.
 -- See _shared/definitions.md, "Big moments".
 
 CREATE OR REPLACE TABLE big_moments AS
@@ -22,6 +27,7 @@ m AS (
 ranked AS (
     SELECT m.season, m.week, m.team, m.opponent, p.game_id, p.play_id, p.team AS offense,
            p.qtr, p.clock, p.down, p.ydstogo, p.score_differential, p.yards_gained, p.epa, p.vegas_wpa,
+           100 * CASE WHEN p.team = m.opponent THEN p.vegas_wpa ELSE -p.vegas_wpa END AS our_wp_swing,
            p.passer_name, p.receiver_name, p.rusher_name, p.is_pass, p.is_complete, p.is_pass_td, p.is_rush_td,
            p.is_interception, p.is_fumble_lost, p.is_sack, p.is_scramble,
            ROW_NUMBER() OVER (PARTITION BY m.season, m.week, m.team, p.team
@@ -30,22 +36,35 @@ ranked AS (
     WHERE abs(p.vegas_wpa) >= 0.045
 ),
 
-top3 AS (SELECT * FROM ranked WHERE swing_rank <= 3),
-
-tagged AS (   -- the calls on this card whose plays include it
-    SELECT t.season, t.week, t.team, t.play_id,
-           list({n: r.call_no, call: r.call, verdict: r.verdict} ORDER BY r.call_no) AS calls
-    FROM top3 t
+on_call AS (  -- every kept play x the calls on this card graded on it
+    SELECT t.season, t.week, t.team, t.play_id, t.our_wp_swing, r.call_no, r.call, r.verdict
+    FROM ranked t
     JOIN report_card_plays rp ON rp.season = t.season AND rp.week = t.week AND rp.team = t.team
                              AND rp.game_id = t.game_id AND rp.play_id = t.play_id
     JOIN report_card r ON r.season = rp.season AND r.week = rp.week AND r.team = rp.team AND r.call_no = rp.call_no
+),
+
+best AS (     -- each call's play that swung our chance up the most
+    SELECT season, week, team, call_no, arg_max(play_id, our_wp_swing) AS play_id
+    FROM on_call WHERE our_wp_swing >= 4.5
     GROUP BY ALL
+),
+
+keep AS (
+    SELECT t.*, t.swing_rank <= 3 AS in_strip,
+           COALESCE((SELECT list(b.call_no ORDER BY b.call_no) FROM best b
+                     WHERE b.season = t.season AND b.week = t.week AND b.team = t.team AND b.play_id = t.play_id), []) AS best_for_calls
+    FROM ranked t
+),
+
+tagged AS (
+    SELECT season, week, team, play_id,
+           list({n: call_no, call: call, verdict: verdict} ORDER BY call_no) AS calls
+    FROM on_call GROUP BY ALL
 )
 
-SELECT t.season, t.week, t.team, t.opponent, t.game_id, t.play_id, t.offense, t.swing_rank,
-       t.qtr, t.clock, t.down, t.ydstogo, t.score_differential, t.yards_gained, t.epa, t.vegas_wpa,
-       -- the swing in our ("opponent") chance to win, in percentage points
-       100 * CASE WHEN t.offense = t.opponent THEN t.vegas_wpa ELSE -t.vegas_wpa END AS our_wp_swing,
+SELECT t.season, t.week, t.team, t.opponent, t.game_id, t.play_id, t.offense, t.swing_rank, t.in_strip, t.best_for_calls,
+       t.qtr, t.clock, t.down, t.ydstogo, t.score_differential, t.yards_gained, t.epa, t.vegas_wpa, t.our_wp_swing,
        concat(
            CASE WHEN t.is_sack = 1 THEN concat(t.passer_name, ' sacked')
                 WHEN t.is_interception = 1 THEN concat(t.passer_name, ' intercepted', COALESCE(concat(' throwing to ', t.receiver_name), ''))
@@ -63,5 +82,6 @@ SELECT t.season, t.week, t.team, t.opponent, t.game_id, t.play_id, t.offense, t.
                    WHEN t.score_differential < 0 THEN concat('down ', CAST(-t.score_differential AS INTEGER))
                    ELSE 'tied' END) AS situation,
        COALESCE(g.calls, []) AS calls
-FROM top3 t
-LEFT JOIN tagged g USING (season, week, team, play_id);
+FROM keep t
+LEFT JOIN tagged g USING (season, week, team, play_id)
+WHERE t.in_strip OR len(t.best_for_calls) > 0;

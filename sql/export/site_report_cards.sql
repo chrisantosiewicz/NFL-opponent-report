@@ -15,12 +15,17 @@ COPY (
                        team_score: team_score, opponent_score: opponent_score,
                        basis: basis,
                       calls: list({n: call_no, side: side, kind: kind, call: call,
-                                    said: said, happened: happened, verdict: verdict, outcome: outcome} ORDER BY call_no),
+                                    said: said, happened: happened, verdict: verdict, outcome: outcome,
+                                    -- the call's best moment for us, 4.5+ points (41_big_moments.sql), or null
+                                    moment: (SELECT any_value({offense: b.offense, play: b.play, situation: b.situation,
+                                                               swing: round(b.our_wp_swing, 1), epa: round(b.epa, 2)})
+                                             FROM big_moments b WHERE b.season = r.season AND b.week = r.week AND b.team = r.team
+                                               AND list_contains(b.best_for_calls, r.call_no))} ORDER BY call_no),
                        -- the game's biggest win-probability swings, never graded (41_big_moments.sql)
                        moments: (SELECT COALESCE(list({offense: b.offense, play: b.play, situation: b.situation,
                                                        swing: round(b.our_wp_swing, 1), epa: round(b.epa, 2),
                                                        calls: b.calls} ORDER BY abs(b.our_wp_swing) DESC), [])
-                                 FROM big_moments b WHERE b.season = r.season AND b.week = r.week AND b.team = r.team)} AS g, week, team
+                                 FROM big_moments b WHERE b.season = r.season AND b.week = r.week AND b.team = r.team AND b.in_strip)} AS g, week, team
                FROM report_card r
                WHERE season = {{season}}
                GROUP BY season, week, team, opponent, gameday, is_home, team_score, opponent_score, basis)) AS games,
