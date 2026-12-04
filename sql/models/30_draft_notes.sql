@@ -256,13 +256,14 @@ dfn AS (   -- their defense, season to date (rank 1 = allows the most)
     GROUP BY ALL
 ),
 
-pos AS (   -- the positions they cover worst and best (20+ targets)
-    SELECT season, as_of_week AS week, defense AS team, position, targets, epa_per_target,
-           rank_allowed, yards_per_game, teams, league_epa_per_target,
-           ROW_NUMBER() OVER (PARTITION BY season, as_of_week, defense ORDER BY rank_allowed, position)      AS soft_pick,
-           ROW_NUMBER() OVER (PARTITION BY season, as_of_week, defense ORDER BY rank_allowed DESC, position) AS hard_pick
+pos AS (   -- soft WR coverage only: one of the 5 softest on receiver-adjusted EPA, 50+ WR
+           -- targets, week 5 on (same rule as call 12 in 31_report_card.sql; TE and RB
+           -- coverage don't hold up week to week, so they're no longer named. Nov 30, 2026)
+    SELECT season, as_of_week AS week, defense AS team, position, targets,
+           adj_epa_per_target AS epa_per_target, adj_rank_allowed AS rank_allowed,
+           yards_per_game, teams, 1 AS soft_pick, 0 AS hard_pick
     FROM defense_vs_position
-    WHERE targets >= 20
+    WHERE position = 'WR' AND targets >= 50 AND adj_rank_allowed <= 5 AND (as_of_week = 1 OR as_of_week >= 5)
 ),
 
 dir AS (   -- where plays go, season to date (5-95% win probability)
@@ -423,9 +424,9 @@ attack AS (
            WHERE mt.season = m.season AND mt.week = m.week AND mt.team = m.team AND mt.section = 'attack')
         ) AS p4,
         CASE WHEN ps.position IS NOT NULL THEN concat(
-          'In the passing game, go at their coverage of ', note_pos(ps.position), ': they allow ', note_epa(ps.epa_per_target),
-          ' EPA per target to them (', note_most(ps.rank_allowed, ps.teams), ' in the league; league average ',
-          note_epa(ps.league_epa_per_target), ') and ', CAST(round(ps.yards_per_game) AS INTEGER), ' yards per game.',
+          'In the passing game, go at their coverage of ', note_pos(ps.position), ': receivers get ', note_epa(ps.epa_per_target),
+          ' EPA per target more against them than they usually do (', note_most(ps.rank_allowed, ps.teams), ' in the league), and they allow ',
+          CAST(round(ps.yards_per_game) AS INTEGER), ' yards per game to them.',
           CASE WHEN ph.position <> ps.position
                THEN concat(' ', upper(note_pos(ph.position)[1]), note_pos(ph.position)[2:], ' have had the hardest time: ',
                            note_epa(ph.epa_per_target), ' per target (', note_most(ph.rank_allowed, ph.teams), ').') END,
@@ -440,7 +441,7 @@ attack AS (
           'Our early-down ', CASE WHEN d.ed_run_rank <= d.ed_pass_rank THEN 'runs' ELSE 'throws' END,
           ': that''s where they''re softest. If the first few work, stay with it.') END AS li_early,
         CASE WHEN ps.position IS NOT NULL THEN concat('Targets to our ', note_pos(ps.position), ': ',
-          note_epa(ps.epa_per_target), ' EPA per target allowed (', note_most(ps.rank_allowed, ps.teams),
+          note_epa(ps.epa_per_target), ' EPA per target over their usual (', note_most(ps.rank_allowed, ps.teams),
           '). Check early whether they''ve adjusted their coverage.') END AS li_position
     FROM matchups m
     JOIN dfn d USING (season, week, team)
