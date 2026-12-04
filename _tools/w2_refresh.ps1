@@ -13,7 +13,11 @@
 #      fetches the 2026 injury report and depth chart and reads this file to pick
 #      each starter (W2+QB, betting repo plan-qb §14); when the news changes a
 #      starter, W2 runs once more so the pushed numbers use it,
-#   5. commits and pushes the CSVs to main. That push starts an update run of the
+#   5. snapshots this week's game lines into config/line_snapshots.csv
+#      (_tools/lines_to_csv.py, the betting repo's Odds API key and budget, 3
+#      credits) with W2's final numbers from this run copied in, for the edge
+#      alert (sql/models/41_edge_alerts.sql): the Tuesday 8 AM run is the early line,
+#   6. commits and pushes the CSVs to main. That push starts an update run of the
 #      site (.github/workflows/weekly-report.yml), so the page shows the new
 #      numbers a few minutes later. W2's last run before each kickoff is the one
 #      graded.
@@ -36,7 +40,9 @@ param(
     [ValidateSet("auto", "always", "never")] [string]$Props = "auto",
     [int]$PropCredits = 60,
     # QB starter news check (_tools/qb_news.py): auto = every run.
-    [ValidateSet("auto", "never")] [string]$QbNews = "auto"
+    [ValidateSet("auto", "never")] [string]$QbNews = "auto",
+    # Game-line snapshot for the edge alert (_tools/lines_to_csv.py): auto = every run.
+    [ValidateSet("auto", "never")] [string]$Lines = "auto"
 )
 
 # The betting repo's weekly data refresh (from its "Add predictions" thread,
@@ -131,8 +137,15 @@ try {
             }
             else { Log "QB news check exited $LASTEXITCODE; pushing without it." }
         }
+        # Last, so each snapshot carries W2's final numbers for this run (after any QB re-run).
+        if ($Lines -eq "auto") {
+            Log "Game lines snapshot (edge alert)"
+            uv run --project $BettingDir python -I _tools/lines_to_csv.py --season $Season --week $Week
+            if ($LASTEXITCODE -eq 0) { git add config/line_snapshots.csv; $msg += " + lines" }
+            else { Log "Line snapshot exited $LASTEXITCODE; pushing without it." }
+        }
         git diff --cached --quiet
-        if ($LASTEXITCODE -eq 0) { Log "No change in W2's numbers, prop lines or QB news; nothing to push."; exit 0 }
+        if ($LASTEXITCODE -eq 0) { Log "No change in W2's numbers, prop lines, QB news or lines; nothing to push."; exit 0 }
         git commit --quiet -m $msg
         git push --quiet origin HEAD:main
         if ($LASTEXITCODE -ne 0) { throw "git push failed" }

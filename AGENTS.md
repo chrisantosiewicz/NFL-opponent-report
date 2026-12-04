@@ -18,8 +18,8 @@ Start here, then read at most one `CONTEXT.md`. The pipeline in one screen: [CON
 | `site/` | what GitHub Pages serves: [contract](site/CONTEXT.md); staff notes: [contract](site/notes/CONTEXT.md) |
 | `records/` | star picks and their graded record, kept off the site while tested: [contract](records/CONTEXT.md) |
 | `reference/` | fixed history files (2017-2023 gamebook weather), never edited |
-| `_tools/` | `links.py` checks every link and input path in the docs; `w2_to_csv.py` copies W2 predictions from the betting repo into `config/`; `qb_news.py` asks Claude Code on the laptop who starts at QB this week, into `config/`; `props_to_csv.py` pulls NFL prop lines into `config/` with the betting repo's Odds API key and budget; `w2_refresh.ps1` / `install_w2_schedule.ps1` run and push W2 on the laptop's schedule |
-| `.github/workflows/` | Tuesday run, Wednesday retry, Thu/Sat/Sun/Mon updates, an update on every W2 push, publish to Pages |
+| `_tools/` | `links.py` checks every link and input path in the docs; `w2_to_csv.py` copies W2 predictions from the betting repo into `config/`; `qb_news.py` asks Claude Code on the laptop who starts at QB this week, into `config/`; `props_to_csv.py` pulls NFL prop lines into `config/` with the betting repo's Odds API key and budget; `lines_to_csv.py` snapshots game lines (with W2's numbers at the time) into `config/` for the edge alert; `w2_refresh.ps1` / `install_w2_schedule.ps1` run and push W2 on the laptop's schedule |
+| `.github/workflows/` | Tuesday run, Wednesday retry, Thu/Sat/Sun/Mon updates, an update on every W2 push, publish to Pages, the Trades to confirm and Edge alerts issues |
 
 ## Route by task
 

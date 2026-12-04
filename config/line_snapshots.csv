@@ -1,0 +1,10 @@
+# Game-line snapshots for the edge alert (sql/models/41_edge_alerts.sql), one row per game per
+# snapshot. Written on the laptop by _tools/lines_to_csv.py (The Odds API through the betting
+# repo's key and ledger) on every W2 run; never typed by hand. Lines are in betting notation from
+# the home side: home_spread -3.5 = home favored by 3.5. home_spread / total = median across the
+# sportsbooks (exchanges left out); *_pin = Pinnacle; best_* = the best line at DraftKings or
+# FanDuel for that side (highest spread for the side, lowest total for the over, highest for the
+# under; ties go to the better price), with its American price and book. w2_* = W2's numbers in
+# config/w2_predictions.csv when the snapshot was taken (blank if W2 had no row for the game).
+# fetched_at: when the snapshot was taken (UTC). commence_time: kickoff (UTC).
+season,week,game_id,fetched_at,commence_time,books,home_spread,total,home_spread_pin,total_pin,best_home_spread,best_home_price,best_home_book,best_away_spread,best_away_price,best_away_book,best_over,best_over_price,best_over_book,best_under,best_under_price,best_under_book,w2_home_margin,w2_total,w2_fit_run_id,w2_run_at

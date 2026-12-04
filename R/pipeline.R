@@ -175,6 +175,20 @@ load_prop_lines <- function(con, path = "config/prop_lines.csv") {
   invisible(props)
 }
 
+# Game-line snapshots for the edge alert (config/line_snapshots.csv), taken on
+# the laptop by _tools/lines_to_csv.py on every W2 run. Header-only until the
+# first snapshot: an empty table.
+load_line_snapshots <- function(con, path = "config/line_snapshots.csv") {
+  lines <- read.csv(path, na.strings = "", comment.char = "#",
+                    colClasses = c("integer", "integer", "character", "character", "character", "integer",
+                                   rep("numeric", 4),
+                                   rep(c("numeric", "numeric", "character"), 4),
+                                   "numeric", "numeric", "character", "character"))
+  dbWriteTable(con, "raw_line_snapshots", lines, overwrite = TRUE)
+  message("raw_line_snapshots: ", nrow(lines), " game snapshots")
+  invisible(lines)
+}
+
 # Expected starting QBs from the laptop's news check (config/qb_starters.csv,
 # _tools/qb_news.py). Header-only until the first check: an empty table.
 load_qb_starters <- function(con, path = "config/qb_starters.csv") {
@@ -725,6 +739,73 @@ check_league_moves <- function(con, run_date, days = 14, out = "data/roster-move
                                collapse = ", ")),
            title = "League roster check")
   invisible(moves)
+}
+
+# Edge alerts (sql/models/41_edge_alerts.sql): writes every alert of the season
+# to records/edge-alerts-<season>.json (not published, like the star picks), and
+# the open alerts for games not yet played to `out` (Markdown) for the
+# workflow's "Edge alerts" issue, so they reach Chris by email. The keys line
+# (game|market|pick, one per open alert of tier 'alert' or 'strong') lets the
+# workflow comment only when a new alert appears. Rules: _shared/definitions.md,
+# "Edge alerts".
+write_edge_alerts <- function(con, run_date, out = "data/edge-alerts.md", records_dir = RECORDS_DIR) {
+  dir.create(dirname(out), showWarnings = FALSE, recursive = TRUE)
+  seasons <- dbGetQuery(con, "SELECT DISTINCT season FROM edge_alerts ORDER BY season")$season
+  for (season in seasons) {
+    dir.create(records_dir, showWarnings = FALSE, recursive = TRUE)
+    path <- file.path(normalizePath(records_dir), sprintf("edge-alerts-%d.json", as.integer(season)))
+    run_sql_template(con, "sql/export/private_edge_alerts.sql", season = as.integer(season),
+                     path = path, updated = updated_stamp())
+    message("exported ", path, " (not published)")
+  }
+  open <- dbGetQuery(con, "
+    SELECT * FROM edge_alerts
+    WHERE tier IS NOT NULL AND NOT is_complete AND kickoff > now()::TIMESTAMP
+    ORDER BY CASE tier WHEN 'strong' THEN 1 WHEN 'alert' THEN 2 ELSE 3 END, market DESC, edge_pts DESC")
+  rec <- dbGetQuery(con, "
+    SELECT market, tier, count(*) AS n,
+           count(*) FILTER (WHERE clv_pts > 0) AS beat_close, count(*) FILTER (WHERE clv_pts < 0) AS lost_close,
+           avg(clv_pts) AS avg_clv,
+           count(*) FILTER (WHERE result_at_pick = 'W') AS w, count(*) FILTER (WHERE result_at_pick = 'L') AS l,
+           count(*) FILTER (WHERE result_at_pick = 'P') AS p
+    FROM edge_alerts WHERE tier IS NOT NULL AND is_complete
+    GROUP BY market, tier ORDER BY market DESC, CASE tier WHEN 'strong' THEN 1 WHEN 'alert' THEN 2 ELSE 3 END")
+  if (nrow(open) == 0) {
+    message("Edge alerts: none open")
+    writeLines(character(), out)
+    return(invisible(open))
+  }
+  fmt_price <- function(p) ifelse(is.na(p), "", ifelse(p > 0, paste0("+", p), as.character(p)))
+  fmt_kick <- function(k) format(as.POSIXct(k, tz = "UTC"), "%a %b %d %H:%M", tz = "America/Chicago")
+  row <- function(r) sprintf("| %s | %s | %s @ %s | **%s** (%s, %s) | %s | %s | %s | %s |",
+                             r$tier, fmt_kick(r$kickoff), r$away_team, r$home_team, r$pick_label,
+                             fmt_price(r$price), ifelse(is.na(r$book), "consensus", r$book),
+                             r$w2_number, sprintf("%.1f", r$edge_pts),
+                             ifelse(is.na(r$latest_line), "", sprintf("%s (%.1f left)", r$latest_line, r$edge_now_pts)),
+                             paste(grep("^Now ", r$reasons[[1]][-1], invert = TRUE, value = TRUE), collapse = "; "))
+  rows <- vapply(seq_len(nrow(open)), function(i) row(open[i, ]), character(1))
+  bet <- open$tier %in% c("strong", "alert")
+  keys <- sort(paste(open$game_id[bet], open$market[bet], open$pick[bet], sep = "|"))
+  record <- if (nrow(rec) == 0) "No graded alerts yet: the record starts with the first finished game." else
+    c("| Market | Tier | Alerts | Beat the close | Lost to it | Avg CLV (pts) | W-L-P at the early line |",
+      "|---|---|---|---|---|---|---|",
+      sprintf("| %s | %s | %d | %d | %d | %+.1f | %d-%d-%d |", rec$market, rec$tier, rec$n, rec$beat_close,
+              rec$lost_close, rec$avg_clv, rec$w, rec$l, rec$p))
+  body <- c(
+    sprintf("Run of %s. W2 vs the early-week line for games not yet played (times Central).", format(as.Date(run_date))),
+    "**strong** / **alert** = total 9+ / 6+ points off W2 at a line you can bet (DraftKings or FanDuel). **watch** = total 4-6 off, or spread 3+ off (tracked, not a bet: W2's spreads showed no edge against closing lines).",
+    "The early line is the week's first snapshot with W2 (Tuesday 8 AM). \"Now\" is the newest snapshot: the edge left if you bet today.",
+    "", "| Tier | Kickoff | Game | Early pick (price, book) | W2 | Edge (pts) | Now | Notes |",
+    "|---|---|---|---|---|---|---|---|", rows,
+    "", "### Record so far (graded at the early line; CLV = points the line moved toward W2 by the close)", "",
+    record, "",
+    "Not financial advice. Rules: `_shared/definitions.md`, \"Edge alerts\". Full list: `records/edge-alerts-<season>.json`.",
+    sprintf("<!-- edge-alert-keys: %s -->", paste(keys, collapse = " ")))
+  writeLines(body, out)
+  summary <- Sys.getenv("GITHUB_STEP_SUMMARY")
+  if (nzchar(summary)) cat(c("## Edge alerts", "", body, ""), file = summary, sep = "\n", append = TRUE)
+  message("Edge alerts: ", sum(bet), " to bet, ", sum(!bet), " to watch")
+  invisible(open)
 }
 
 warn_run <- function(text, title = "Trade check") {
