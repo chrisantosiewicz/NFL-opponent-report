@@ -16,12 +16,12 @@ COPY (
                        basis: basis,
                       calls: list({n: call_no, side: side, kind: kind, call: call,
                                     said: said, happened: happened, verdict: verdict, outcome: outcome,
-                                    -- the call's best moment for us, 4.5+ points (41_big_moments.sql), or null
+                                    -- the call's best moment for us, 4.5+ points (42_big_moments.sql), or null
                                     moment: (SELECT any_value({offense: b.offense, play: b.play, situation: b.situation,
                                                                swing: round(b.our_wp_swing, 1), epa: round(b.epa, 2)})
                                              FROM big_moments b WHERE b.season = r.season AND b.week = r.week AND b.team = r.team
                                                AND list_contains(b.best_for_calls, r.call_no))} ORDER BY call_no),
-                       -- the game's biggest win-probability swings, never graded (41_big_moments.sql)
+                       -- the game's biggest win-probability swings, never graded (42_big_moments.sql)
                        moments: (SELECT COALESCE(list({offense: b.offense, play: b.play, situation: b.situation,
                                                        swing: round(b.our_wp_swing, 1), epa: round(b.epa, 2),
                                                        calls: b.calls} ORDER BY abs(b.our_wp_swing) DESC), [])
@@ -34,7 +34,7 @@ COPY (
         (SELECT list({n: call_no, call: label, side: side, kind: kind, graded: graded, correct: right_n, held: held_n} ORDER BY call_no)
          FROM (SELECT call_no, any_value(side) AS side, any_value(kind) AS kind,
                       CASE call_no WHEN 4 THEN 'Top target''s share' WHEN 5 THEN 'Take away the top target'
-                                   WHEN 12 THEN 'Target the position they cover worst' ELSE any_value(call) END AS label,
+                                   WHEN 12 THEN 'Target their soft WR coverage' ELSE any_value(call) END AS label,
                       COUNT(*) FILTER (WHERE verdict NOT IN ('Didn''t come up', 'No real impact')) AS graded,
                       COUNT(*) FILTER (WHERE verdict IN ('Hit', 'Called it')) AS right_n,
                       COUNT(*) FILTER (WHERE verdict = 'Held') AS held_n

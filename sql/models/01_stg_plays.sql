@@ -37,6 +37,10 @@ SELECT
     wp,
     xpass,
     epa,
+    -- EPA up to a receiver's lost fumble after the catch: the play's value
+    -- before the ball came out. Equals epa on every other play. The report
+    -- card grades on it (see _shared/definitions.md, "Fumbles after the catch").
+    COALESCE(qb_epa, epa)          AS epa_before_fumble,
     CAST(success AS INTEGER)       AS is_success,
     passer_id,                     -- gsis ids, for the trade check
     rusher_id,
@@ -51,7 +55,7 @@ SELECT
     pass_location,                 -- left / middle / right (aimed passes only)
     pass_length,                   -- short / deep (deep = 15+ air yards)
 
-    -- For the report card's big moments (41_big_moments.sql): the swing in
+    -- For the report card's big moments (42_big_moments.sql): the swing in
     -- the offense's chance to win (nflverse's model with the betting line)
     -- and what the play was. Never graded.
     vegas_wpa,

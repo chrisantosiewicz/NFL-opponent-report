@@ -177,15 +177,23 @@ p_defense AS (
       ON pr.season = g.season AND pr.week = g.week AND pr.team = g.team AND pr.play_type = d.play_type
 ),
 
--- 12. The position they cover worst (warning, our side)
+-- 12. Their WR coverage is soft (warning, our side). Changed Nov 30, 2026:
+-- was "the position they cover worst" for every defense (WR, TE or RB, raw
+-- EPA per target, no threshold), 93-103 in 2026 through week 12. What a
+-- defense allows to TEs and RBs doesn't carry from one half of a season to
+-- the other (split-half r 0.02-0.03, 2024-26), so those are no longer called.
+-- Now WRs only, on receiver-adjusted EPA with plays capped at +/-3
+-- (24_defense_vs_position.sql), only for the 5 softest defenses with 50+ WR
+-- targets, and not before week 5, like the soft/stout early-down calls.
 p_position AS (
     SELECT g.season, g.week, g.team, 12 AS call_no, 'offense' AS side, 'warning' AS kind, concat('Target their coverage of ', note_pos(v.position)) AS call,
-        concat(note_epa(v.epa_per_target), ' EPA per target allowed (', note_most(v.rank_allowed, v.teams), ')') AS said,
+        concat(note_epa(v.adj_epa_per_target), ' EPA per target over what those receivers usually get (',
+               note_most(v.adj_rank_allowed, v.teams), ')') AS said,
         v.position AS p_bucket, v.league_epa_per_target AS p_num, pr.sum_epa AS p_prior_sum, pr.n AS p_prior_n
     FROM g
-    JOIN (SELECT *, ROW_NUMBER() OVER (PARTITION BY season, as_of_week, defense ORDER BY rank_allowed, position) AS pick_no
-          FROM defense_vs_position WHERE targets >= 20) v
-      ON v.season = g.season AND v.as_of_week = g.week AND v.defense = g.team AND v.pick_no = 1
+    JOIN defense_vs_position v
+      ON v.season = g.season AND v.as_of_week = g.week AND v.defense = g.team
+     AND v.position = 'WR' AND v.targets >= 50 AND v.adj_rank_allowed <= 5 AND (g.week = 1 OR g.week >= 5)
     LEFT JOIN (SELECT o.season, o.week, o.team, CASE WHEN pl.position IN ('FB', 'HB') THEN 'RB' ELSE pl.position END AS position,
                       COUNT(*) AS n, SUM(COALESCE(o.epa, 0)) AS sum_epa
                FROM our_prior o JOIN (SELECT DISTINCT gsis_id, position FROM raw_players) pl ON pl.gsis_id = o.receiver_id
@@ -259,26 +267,34 @@ m AS (
 
 pc AS (SELECT c.* FROM report_card_pregame c JOIN m USING (season, week, team)),
 
+-- Fumbles after the catch (added Nov 27, 2026): a completed pass is graded on
+-- its value up to the moment the receiver lost the ball, so a lost fumble
+-- doesn't turn an open receiver into a coverage "win" (week 12 of 2026: a
+-- 5-yard catch by an open Bears tight end at Detroit's 22, +0.02 EPA before
+-- the fumble and -3.83 after, flipped "target their tight ends" to a Miss).
+-- Interceptions, sacks and run fumbles still count in full.
 theirs AS (   -- their offense in the graded game
-    SELECT m.season, m.week, m.team, p.* EXCLUDE (season, week, team)
+    SELECT m.season, m.week, m.team, p.* EXCLUDE (season, week, team) REPLACE (p.epa_before_fumble AS epa)
     FROM m JOIN stg_plays p ON p.game_id = m.game_id AND p.team = m.team
 ),
 
 ours AS (     -- our offense against their defense in the graded game
-    SELECT m.season, m.week, m.team, p.* EXCLUDE (season, week, team)
+    SELECT m.season, m.week, m.team, p.* EXCLUDE (season, week, team) REPLACE (p.epa_before_fumble AS epa)
     FROM m JOIN stg_plays p ON p.game_id = m.game_id AND p.team = m.opponent
 ),
 
 -- 1. Early-down identity -------------------------------------------------------
--- Graded only on early downs within one score (7 points). A team up or down
--- big runs or throws because of the score, not its identity: in week 10 of
--- 2026, 4 of the 12 misses on all neutral downs were blowouts.
+-- Graded only on early downs within two scores (16 points; was one score,
+-- 7 points, until Nov 30, 2026). A team up or down big runs or throws because
+-- of the score, not its identity: in week 10 of 2026, 4 of the 12 misses on
+-- all neutral downs were blowouts. One score was too tight: it left out
+-- ordinary 8-14 point games and graded many calls on a handful of plays.
 c_identity AS (
     SELECT c.season, c.week, c.team, c.call_no, c.side, c.kind, c.call, c.said,
         CASE WHEN COALESCE(g.n, 0) < 10
-             THEN concat('Only ', COALESCE(g.n, 0), ' of ', COALESCE(a.n, 0), ' early downs came with the game within 7 points: too few to grade')
+             THEN concat('Only ', COALESCE(g.n, 0), ' of ', COALESCE(a.n, 0), ' early downs came with the game within 16 points: too few to grade')
              ELSE concat(CASE WHEN g.proe < 0 THEN 'Ran ' ELSE 'Passed ' END, CAST(abs(round(100 * g.proe)) AS INTEGER),
-                         ' pts more than expected on ', g.n, ' early downs within one score') END AS happened,
+                         ' pts more than expected on ', g.n, ' early downs within two scores') END AS happened,
         CASE WHEN COALESCE(g.n, 0) < 10 THEN 'Didn''t come up'
              WHEN c.p_rank >= c.p_teams - 7 THEN CASE WHEN g.proe < 0 THEN 'Hit' ELSE 'Miss' END
              WHEN c.p_rank <= 8 THEN CASE WHEN g.proe > 0 THEN 'Hit' ELSE 'Miss' END
@@ -286,7 +302,7 @@ c_identity AS (
     FROM pc c
     LEFT JOIN (SELECT season, week, team, COUNT(*) AS n, AVG(is_pass - xpass) AS proe
                FROM theirs WHERE is_early_down AND is_neutral_wp AND xpass IS NOT NULL
-                 AND abs(score_differential) <= 7 GROUP BY ALL) g USING (season, week, team)
+                 AND abs(score_differential) <= 16 GROUP BY ALL) g USING (season, week, team)
     LEFT JOIN (SELECT season, week, team, COUNT(*) AS n
                FROM theirs WHERE is_early_down AND xpass IS NOT NULL GROUP BY ALL) a USING (season, week, team)
     WHERE c.call_no = 1
@@ -524,7 +540,7 @@ JOIN m USING (season, week, team)
 LEFT JOIN qb_change q USING (season, week, team);
 
 -- report_card_plays: the plays each graded call was judged on, one row per
--- call x play. The report card's big moments (41_big_moments.sql) use it to
+-- call x play. The report card's big moments (42_big_moments.sql) use it to
 -- say which call a big swing fell under. The filters repeat the graders above
 -- (c_identity ... c_redzone): change one, change both.
 -- test_report_card_plays_match checks the counts against "What happened".
@@ -550,7 +566,7 @@ JOIN m USING (season, week, team)
 JOIN p ON p.game_id = m.game_id
       AND p.team = CASE WHEN c.side = 'defense' THEN c.team ELSE c.opponent END
 WHERE CASE c.call_no
-    WHEN 1  THEN p.is_early_down AND p.is_neutral_wp AND p.xpass IS NOT NULL AND abs(p.score_differential) <= 7
+    WHEN 1  THEN p.is_early_down AND p.is_neutral_wp AND p.xpass IS NOT NULL AND abs(p.score_differential) <= 16
     WHEN 2  THEN p.is_early_down AND p.is_neutral_wp AND p.is_run = 1
     WHEN 3  THEN p.is_early_down AND p.is_neutral_wp AND p.is_pass = 1
     WHEN 4  THEN p.is_pass = 1 AND p.receiver_id = c.p_id
