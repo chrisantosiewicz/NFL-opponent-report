@@ -20,7 +20,7 @@ on:
   # the live page's data right away, as an update run.
   push:
     branches: [main]
-    paths: [config/w2_predictions.csv, config/qb_starters.csv]
+    paths: [config/w2_predictions.csv, config/qb_starters.csv, config/line_snapshots.csv]
   workflow_dispatch:
     inputs:
       mode:
@@ -39,7 +39,7 @@ permissions:
   contents: write   # commit the new report into the archive
   pages: write
   id-token: write
-  issues: write     # the "Trades to confirm" issue from the league roster check
+  issues: write     # the "Trades to confirm" and "Edge alerts" issues
 
 concurrency:
   group: weekly-report
@@ -101,6 +101,38 @@ jobs:
             else gh issue create --title "$title" --body-file "$f" --assignee "${{ github.repository_owner }}"; fi
           elif [ -n "$num" ]; then
             gh issue close "$num" --comment "Every team switch in the weekly rosters is on a trade list now."
+          fi
+
+      # Edge alerts (write_edge_alerts() in R/pipeline.R): early-week lines far
+      # from W2. One open issue holds the current list; a comment (which emails
+      # Chris) is added only when an alert or strong alert appears that the last
+      # list didn't have. Closed when no game still to play has an alert.
+      - name: Edge alerts issue
+        if: always() && github.ref == 'refs/heads/main' && env.FOCAL_TEAM == 'CHI'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          f=data/edge-alerts.md
+          [ -f "$f" ] || { echo "No edge alert output"; exit 0; }
+          title="Edge alerts"
+          keys() { grep -o 'edge-alert-keys: [^>]*' | sed 's/edge-alert-keys: //; s/ *--$//' | tr ' ' '\n' | sed '/^$/d' | sort; }
+          num=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+                --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+          if [ -s "$f" ]; then
+            new=$(keys < "$f")
+            if [ -n "$num" ]; then
+              old=$(gh issue view "$num" --json body --jq .body | keys)
+              gh issue edit "$num" --body-file "$f"
+              added=$(comm -13 <(echo "$old") <(echo "$new") | sed '/^$/d')
+              if [ -n "$added" ]; then
+                gh issue comment "$num" --body "New edge alert(s): $(echo $added | sed 's/|/ /g; s/ \([0-9]\{4\}_\)/, \1/g'). The list above is current."
+              fi
+            elif [ -n "$new" ]; then  # watch-only lists wait for the first real alert
+              gh issue create --title "$title" --body-file "$f" --assignee "${{ github.repository_owner }}"
+            fi
+          elif [ -n "$num" ]; then
+            gh issue close "$num" --comment "No game still to play has an edge alert."
           fi
 
       # Only the Bears' scheduled or manual runs on main touch the archive and
