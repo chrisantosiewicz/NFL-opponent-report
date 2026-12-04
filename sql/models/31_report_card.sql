@@ -538,3 +538,50 @@ SELECT m.season, m.week, m.team, m.opponent, m.gameday, m.is_home, m.team_score,
 FROM calls c
 JOIN m USING (season, week, team)
 LEFT JOIN qb_change q USING (season, week, team);
+
+-- report_card_plays: the plays each graded call was judged on, one row per
+-- call x play. The report card's big moments (44_big_moments.sql) use it to
+-- say which call a big swing fell under. The filters repeat the graders above
+-- (c_identity ... c_redzone): change one, change both.
+-- test_report_card_plays_match checks the counts against "What happened".
+CREATE OR REPLACE TABLE report_card_plays AS
+WITH
+m AS (
+    SELECT DISTINCT r.season, r.week, r.team, r.opponent, g.game_id
+    FROM report_card r JOIN stg_team_games g USING (season, week, team)
+),
+pc AS (SELECT c.*, m.opponent FROM report_card_pregame c JOIN m USING (season, week, team)),
+p AS (
+    SELECT p.*,
+           CASE WHEN p.run_location = 'middle' OR p.run_gap = 'guard' THEN 'inside'
+                WHEN p.run_gap = 'tackle' THEN 'off_tackle' ELSE 'outside' END AS width,
+           CASE WHEN pl.position IN ('FB', 'HB') THEN 'RB' ELSE pl.position END AS receiver_position
+    FROM stg_plays p
+    JOIN (SELECT DISTINCT game_id FROM m) USING (game_id)
+    LEFT JOIN (SELECT gsis_id, any_value(position) AS position FROM raw_players GROUP BY ALL) pl ON pl.gsis_id = p.receiver_id
+)
+SELECT c.season, c.week, c.team, c.call_no, p.game_id, p.play_id
+FROM pc c
+JOIN m USING (season, week, team)
+JOIN p ON p.game_id = m.game_id
+      AND p.team = CASE WHEN c.side = 'defense' THEN c.team ELSE c.opponent END
+WHERE CASE c.call_no
+    WHEN 1  THEN p.is_early_down AND p.is_neutral_wp AND p.xpass IS NOT NULL AND abs(p.score_differential) <= 16
+    WHEN 2  THEN p.is_early_down AND p.is_neutral_wp AND p.is_run = 1
+    WHEN 3  THEN p.is_early_down AND p.is_neutral_wp AND p.is_pass = 1
+    WHEN 4  THEN p.is_pass = 1 AND p.receiver_id = c.p_id
+    WHEN 5  THEN p.is_pass = 1 AND p.receiver_id = c.p_id
+    WHEN 6  THEN p.is_run = 1 AND p.is_early_down AND p.is_neutral_wp AND p.run_location IS NOT NULL
+                 AND (p.run_location = 'middle' OR p.run_gap IS NOT NULL)
+    WHEN 8  THEN p.is_pass = 1 AND p.pass_location IS NOT NULL AND p.pass_length IS NOT NULL
+                 AND CASE c.p_bucket_type
+                       WHEN 'lane' THEN p.pass_length || CASE WHEN p.pass_location = 'middle' THEN '_middle' ELSE '_outside' END
+                       ELSE p.pass_length || '_' || p.pass_location END = c.p_bucket
+    WHEN 9  THEN p.is_two_minute AND p.score_differential <= 0
+    WHEN 10 THEN p.is_early_down AND p.is_neutral_wp AND p.is_run = 1
+    WHEN 11 THEN p.is_early_down AND p.is_neutral_wp AND p.is_pass = 1
+    WHEN 12 THEN p.is_pass = 1 AND p.receiver_position = c.p_bucket
+    WHEN 13 THEN p.is_run = 1 AND p.is_early_down AND p.run_location IS NOT NULL
+                 AND (p.run_location = 'middle' OR p.run_gap IS NOT NULL) AND p.width IN (c.p_bucket, c.p_bucket2)
+    WHEN 14 THEN p.is_red_zone AND p.is_pass = 1
+    END;

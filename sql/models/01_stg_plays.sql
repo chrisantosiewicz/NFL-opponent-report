@@ -55,6 +55,20 @@ SELECT
     pass_location,                 -- left / middle / right (aimed passes only)
     pass_length,                   -- short / deep (deep = 15+ air yards)
 
+    -- For the report card's big moments (44_big_moments.sql): the swing in
+    -- the offense's chance to win (nflverse's model with the betting line)
+    -- and what the play was. Never graded.
+    vegas_wpa,
+    qtr,
+    "time"                         AS clock,
+    passer_player_name             AS passer_name,
+    receiver_player_name           AS receiver_name,
+    rusher_player_name             AS rusher_name,
+    CAST(COALESCE(interception, 0) AS INTEGER) AS is_interception,
+    CAST(COALESCE(fumble_lost, 0) AS INTEGER)  AS is_fumble_lost,
+    CAST(COALESCE(sack, 0) AS INTEGER)         AS is_sack,
+    CAST(COALESCE(qb_scramble, 0) AS INTEGER)  AS is_scramble,
+
     -- Situation flags
     down IN (1, 2)                 AS is_early_down,
     CASE
