@@ -11,7 +11,7 @@
 --   passing:   completions and yards on completions, passing TDs
 -- Per-game averages divide by the games the player had a stat in, so a game
 -- missed to injury doesn't drag the average down. recent_* list the last 4
--- of those games, newest first.
+-- of those games, newest first; log_* list every one of them, oldest first.
 --
 -- Picks per team: the QB with the most passing yards, the 2 backs with the
 -- most carries, the 4 WR/TE with the most targets (season to date).
@@ -90,7 +90,14 @@ totals AS (
            (list(receptions ORDER BY week DESC))[1:4] AS recent_receptions,
            (list(rush_yards ORDER BY week DESC))[1:4] AS recent_rush_yards,
            (list(pass_yards ORDER BY week DESC))[1:4] AS recent_pass_yards,
-           (list(week       ORDER BY week DESC))[1:4] AS recent_weeks
+           (list(week       ORDER BY week DESC))[1:4] AS recent_weeks,
+           -- every game he played this season, oldest first, for the prop
+           -- streaks on the Trends page (43_prop_streaks.sql)
+           list(week       ORDER BY week) AS log_weeks,
+           list(receptions ORDER BY week) AS log_receptions,
+           list(rec_yards  ORDER BY week) AS log_rec_yards,
+           list(rush_yards ORDER BY week) AS log_rush_yards,
+           list(pass_yards ORDER BY week) AS log_pass_yards
     FROM windowed
     GROUP BY ALL
 ),

@@ -438,6 +438,23 @@ export_site_data <- function(con, season, week, focal_team, site_dir = "site") {
   run_sql_template(con, "sql/export/site_index.sql", dir = normalizePath(data_dir))
   message("exported ", path)
   export_private_stars(con, season, week)
+  export_bets(con, season, week, site_dir)
+  invisible(path)
+}
+
+# The Trends page (site/bets.html): the week's star picks with the trend checks
+# behind them, and the prop streaks -> site/data/bets-<season>-week<NN>.json.
+# Started games are frozen as the last run before kickoff wrote them, like the
+# week file.
+export_bets <- function(con, season, week, site_dir = "site") {
+  data_dir <- file.path(site_dir, "data")
+  dir.create(data_dir, showWarnings = FALSE, recursive = TRUE)
+  path <- file.path(normalizePath(data_dir), sprintf("bets-%d-week%02d.json", as.integer(season), as.integer(week)))
+  before <- if (file.exists(path)) jsonlite::fromJSON(path, simplifyVector = FALSE) else NULL
+  run_sql_template(con, "sql/export/site_bets.sql", season = as.integer(season), week = as.integer(week),
+                   path = path, updated = updated_stamp())
+  freeze_started_games(con, season, week, path, before)
+  message("exported ", path)
   invisible(path)
 }
 
@@ -495,9 +512,9 @@ export_predictions <- function(con, season, week, run_date, site_dir = "site", r
   dir.create(data_dir, showWarnings = FALSE, recursive = TRUE)
   dir.create(records_dir, showWarnings = FALSE, recursive = TRUE)
   public_path <- file.path(normalizePath(data_dir), sprintf("predictions-%d.json", as.integer(season)))
-  # The full file, star picks included, is kept in records/ (not published) and
-  # is the lock source; the site gets it without the star fields. Before the
-  # first private copy exists, the site's file is the lock source.
+  # The full file, star picks included, is kept in records/ and is the lock
+  # source; the site gets a copy. Before the first records/ copy exists, the
+  # site's file is the lock source.
   path <- file.path(normalizePath(records_dir), sprintf("predictions-%d.json", as.integer(season)))
   if (!file.exists(path) && file.exists(public_path)) file.copy(public_path, path)
   if (file.exists(path)) {
@@ -528,14 +545,10 @@ export_predictions <- function(con, season, week, run_date, site_dir = "site", r
   run_sql_template(con, "sql/export/site_predictions.sql", season = as.integer(season),
                    week = as.integer(week), run_date = format(as.Date(run_date)), path = path,
                    lock_before = lock_before(run_date), updated = updated_stamp())
-  message("exported ", path, " (not published)")
-  # Public copy: no star fields, no backfilled star record.
-  full <- jsonlite::fromJSON(path, simplifyVector = FALSE)
-  full$backfill <- NULL
-  star_fields <- c("w2_ml_pick", "w2_ml_price", "w2_ml_chance", "w2_ml_stars", "w2_ml_result",
-                   "w2_total_pick", "w2_total_line", "w2_total_stars", "w2_total_result")
-  full$games <- lapply(full$games, function(g) g[setdiff(names(g), star_fields)])
-  writeLines(jsonlite::toJSON(full, auto_unbox = TRUE, null = "null", na = "null", digits = NA), public_path)
+  message("exported ", path)
+  # Public copy: the same file. The stars went live with the Trends page
+  # (site/bets.html), which shows their record by star level from it.
+  file.copy(path, public_path, overwrite = TRUE)
   message("exported ", public_path)
   invisible(public_path)
 }
