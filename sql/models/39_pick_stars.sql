@@ -183,6 +183,12 @@ SELECT
     round(w2_chance, 3) AS w2_chance, round(market_chance, 3) AS market_chance,
     round(gap, 1) AS gap, w2_home_margin, w2_total,
     gap_pts, edge_pts, hit_pts, support_pts, risk_pts, points, stars, r_news AS qb_news_change,
+    -- For the trend checks on the Trends page (42_pick_trends.sql); not scored here.
+    home_off_rank, home_def_rank, away_off_rank, away_def_rank,
+    list_filter([CASE WHEN qb_out_teams LIKE '%' || home_team || '%' THEN home_team END,
+                 CASE WHEN qb_out_teams LIKE '%' || away_team || '%' THEN away_team END], lambda x: x IS NOT NULL) AS qb_out_list,
+    list_transform(news_changes, lambda x: split_part(x, ' ', 1)) AS qb_news_list,
+    news_unclear AS qb_unclear_list,
     list_filter([
         CASE WHEN market = 'moneyline'
              THEN 'Wins about ' || CAST(round(100 * hit_chance) AS INTEGER) || '% (W2 ' || CAST(round(100 * w2_chance) AS INTEGER)
