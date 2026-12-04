@@ -23,6 +23,10 @@ PBP_COLUMNS <- c(
   # where the play went: run lane (left/middle/right x end/tackle/guard) and
   # pass area (left/middle/right x short/deep), for play_direction
   "run_location", "run_gap", "pass_location", "pass_length",
+  # win probability added (nflverse's model with the betting line) and what
+  # each play was, for the report card's big moments (41_big_moments.sql)
+  "vegas_wpa", "qtr", "time", "passer_player_name", "receiver_player_name",
+  "rusher_player_name", "interception", "fumble_lost", "sack", "qb_scramble",
   # the gamebook's kickoff weather text ("Rain Temp: 45° F, ..."), for the
   # rain and snow history next to the forecast (36_game_weather.sql)
   "weather"

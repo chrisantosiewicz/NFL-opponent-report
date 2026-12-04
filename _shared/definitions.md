@@ -88,6 +88,16 @@ Implemented in `sql/models/23_defense_splits.sql` (adjusted columns) and `sql/mo
 | Third-down distance (dropped) | No longer a graded call. How often a team faces 3rd & 7+ follows from its early downs that game, not a habit: team share correlated about 0 between halves of 2025 and 2026, and the call was right 54% in 2026 (calls 10+ points off the league: 36-36). Tested as replacements and not adopted: 3rd & 7+ conversion rate (split-half correlation about 0, calls about 50% once a game was a conversion off the league), and the 3rd & 7+ top target (when he differed from the overall top target, the overall top target got the most 3rd & 7+ looks more often, 38-40% vs 24-25%). |
 | 3rd & 7+ in the staff notes | Context only, shown when far from average: their share of third downs at 7+ to go when 8+ points off the league (about the top and bottom 7 teams), their 3rd & 7+ EPA per play and the defense's 3rd & 7+ EPA per dropback allowed when top or bottom 5. Split-half correlation was 0.05-0.19 for these, against 0.34-0.38 for the 3rd & 1-3 pass rate and 0.37-0.50 for early-down EPA. |
 
+## Big moments on the report card (added Dec 4, 2026)
+
+Implemented in `sql/models/41_big_moments.sql`, with the plays each call was graded on in `report_card_plays` (`sql/models/31_report_card.sql`). Shown under each report card in `site/archive.html`. Research: project files `research/clutch-wpa/`.
+
+| Item | Definition |
+|------|-----------|
+| Swing | nflverse `vegas_wpa`: the change in the offense's chance to win on the play, from the win-probability model that uses the betting line. Shown as percentage points for the team the card was scouted for ("we"). |
+| Big moment | Each offense's 3 plays with the biggest swing in the game, counting only swings of 5+ points (weeks 1-12 of 2026: the biggest swing per offense was 5+ points 91% of the time, the 3rd-biggest 70%). A blowout may show fewer or none. Plays without a win probability are left out. |
+| Never graded | EPA decides every verdict. A call is about what happens over the whole game, not when its plays happened (Dec 4, 2026). Each moment names the calls whose graded plays include it, or "no call". |
+
 ## Pick stars (added Nov 24, 2026)
 
 Stars blend the edge against the price with the chance the pick hits (changed Nov 29, 2026; before that, Nov 25-29, they rated only the hit chance, and before Nov 25 only the edge against the line). Implemented in `sql/models/39_pick_stars.sql` (W2's moneyline and total) and `40_prop_stars.sql` (player props, from `config/prop_lines.csv`); props are unrated leans for now.
