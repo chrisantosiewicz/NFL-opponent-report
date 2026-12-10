@@ -131,7 +131,17 @@ h2 { font-family: var(--display); font-size: 28px; line-height: 1; margin: 0; te
 .gapbar .dot.w2 { background: #ff6b2c; }
 .gapbar .tag { position: absolute; top: -4px; transform: translateX(-50%); font-size: 11px; color: var(--edge-muted); white-space: nowrap; }
 .gapbar .tag.below { top: 27px; }
-.edge-proof { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.res { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.res.W { background: var(--yes-bg); color: var(--yes); border-color: var(--yes-bd); }
+.res.L { background: var(--no-bg); color: var(--no); border-color: var(--no-bd); }
+.res.P { background: var(--none-bg); color: var(--ink2); border-color: var(--none-bd); }
+.recap .kpis { margin-top: 4px; }
+.recap ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.recap li { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.recap li small { display: block; color: var(--muted); font-size: 12px; }
+.recap li .r { display: flex; align-items: center; gap: 8px; }
+.recap .btn { margin-top: 12px; }
+.edge-proof { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
 .edge-proof > div { border: 1px solid var(--edge-rule); border-radius: 10px; padding: 10px 12px; }
 .edge-proof .v { font-family: var(--display); font-size: 24px; font-weight: 700; }
 .edge-proof .k { font-size: 12px; color: var(--edge-muted); }
@@ -209,7 +219,8 @@ footer p { max-width: 820px; margin: 0 0 8px; }
   .game summary .chev { grid-row: 1; grid-column: 2; }
   .game .more { grid-template-columns: minmax(0, 1fr); padding-left: 16px; }
   .rec { grid-template-columns: minmax(0, 1fr); }
-  .edge-proof { grid-template-columns: minmax(0, 1fr); }
+  .edge-proof { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .recap ul { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 520px) {
   .bar { position: static; }
@@ -249,7 +260,7 @@ footer p { max-width: 820px; margin: 0 0 8px; }
 (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const state = { bets: null, preds: null, propSide: "all", propMarket: "all", propMin: 3, propShow: 12, recLive: false };
+  const state = { bets: null, preds: null, propSide: "all", propMarket: "all", propMin: 3, propShow: 12, recLive: false, weeks: [] };
   const MARKET = { rec_yds: "Receiving yds", receptions: "Receptions", rush_yds: "Rushing yds", pass_yds: "Passing yds" };
   const MARKET_SHORT = { rec_yds: "rec yds", receptions: "catches", rush_yds: "rush yds", pass_yds: "pass yds" };
   const TEAM = { ARI: "Cardinals", ATL: "Falcons", BAL: "Ravens", BUF: "Bills", CAR: "Panthers", CHI: "Bears", CIN: "Bengals", CLE: "Browns", DAL: "Cowboys", DEN: "Broncos", DET: "Lions", GB: "Packers", HOU: "Texans", IND: "Colts", JAX: "Jaguars", KC: "Chiefs", LA: "Rams", LAC: "Chargers", LV: "Raiders", MIA: "Dolphins", MIN: "Vikings", NE: "Patriots", NO: "Saints", NYG: "Giants", NYJ: "Jets", PHI: "Eagles", PIT: "Steelers", SEA: "Seahawks", SF: "49ers", TB: "Buccaneers", TEN: "Titans", WAS: "Commanders" };
@@ -295,6 +306,16 @@ footer p { max-width: 820px; margin: 0 0 8px; }
     return `${g.gameday} ${g.gametime}` <= now;
   };
 
+  // ---- graded results (predictions-<season>.json, locked before kickoff) ----
+  const predOf = id => ((state.preds && state.preds.games) || []).find(g => g.game_id === id);
+  const resultOf = (id, market) => {
+    const g = predOf(id); if (!g) return null;
+    const r = market === "moneyline" ? g.w2_ml_result : g.w2_total_result;
+    return r === "W" || r === "L" || r === "P" ? r : null;
+  };
+  const resBadge = r => r ? `<span class="res ${r}">${r === "W" ? "Won" : r === "L" ? "Lost" : "Push"}</span>` : "";
+  const status = (p, g) => { const r = resultOf(p.game_id, p.market); return r ? resBadge(r) : esc(kickoff(g)) + (started(g) ? " · started" : ""); };
+
   // ---- pick card ----
   function pickCard(p, opts = {}) {
     const g = gameOf(p.game_id);
@@ -305,7 +326,7 @@ footer p { max-width: 820px; margin: 0 0 8px; }
     const label = p.market === "moneyline" ? `${esc(TEAM[p.pick_team] || p.pick_team)} <small>to win ${odds(p.price)}</small>`
       : `${esc(p.pick_label)} <small>${odds(p.price)}</small>`;
     return `<article class="card">
-      <div class="meta"><span>${esc(matchup(g))} · ${p.market === "moneyline" ? "Moneyline" : "Total"}</span><span>${esc(kickoff(g))}${started(g) ? " · started" : ""}</span></div>
+      <div class="meta"><span>${esc(matchup(g))} · ${p.market === "moneyline" ? "Moneyline" : "Total"}</span><span>${status(p, g)}</span></div>
       <div class="pick">${label}</div>
       <div class="rate">${starHtml(p.stars)}<span class="hit">Hits ${pct(p.hit_chance)}</span>${priceTag(p)}</div>
       <p class="note">${esc(odds2)}${cost != null ? ` · a loss costs <b>${cost.toFixed(1)}</b> wins` : ""}</p>
@@ -358,6 +379,44 @@ footer p { max-width: 820px; margin: 0 0 8px; }
     </div>`;
   }
 
+  // Last week's graded picks: the stars and the high-profit edges, locked before kickoff.
+  function recapHtml(b) {
+    const wk = b.week - 1;
+    const games = ((state.preds && state.preds.games) || []).filter(g => g.season !== undefined ? g.season === b.season && g.week === wk : g.week === wk);
+    const rows = [];
+    for (const g of games) {
+      if (g.w2_ml_stars && /^[WLP]$/.test(g.w2_ml_result || ""))
+        rows.push({ g, market: "moneyline", stars: g.w2_ml_stars, result: g.w2_ml_result, price: g.w2_ml_price,
+                    label: `${TEAM[g.w2_ml_pick] || g.w2_ml_pick} to win ${odds(g.w2_ml_price)}` });
+      if (g.w2_total_stars && /^[WLP]$/.test(g.w2_total_result || "")) {
+        const gap = g.w2_total != null && g.w2_total_line != null ? Math.abs(g.w2_total - g.w2_total_line) : null;
+        rows.push({ g, market: "total", stars: g.w2_total_stars, result: g.w2_total_result, price: -110, gap,
+                    label: `${g.w2_total_pick === "over" ? "Over" : "Under"} ${g.w2_total_line}` });
+      }
+    }
+    if (!rows.length) return "";
+    const decided = rows.filter(r => r.result !== "P");
+    const t = rs => { const x = tally(rs.filter(r => r.result !== "P")); return x.n ? `${x.w}-${x.l}` : "–"; };
+    const roi = rs => { const x = tally(rs.filter(r => r.result !== "P")); return x.n ? `${(x.roi >= 0 ? "+" : "−") + Math.abs(100 * x.roi).toFixed(1)}% per unit` : ""; };
+    const top = rows.filter(r => r.stars >= 3 || (r.market === "total" && r.gap >= 6));
+    const edges = rows.filter(r => r.market === "total" && r.gap >= 6);
+    const star3 = rows.filter(r => r.stars >= 3);
+    const i = state.weeks.findIndex(w => w.season === b.season && w.week === wk);
+    const list = top.sort((a, z) => z.stars - a.stars).map(r => `<li><div>${esc(r.label)}<small>${esc(matchup(r.g))} · ${r.market === "moneyline" ? "Moneyline" : `Total · W2 ${Math.round(10 * r.g.w2_total) / 10}`}</small></div>
+        <div class="r">${starHtml(r.stars)}${resBadge(r.result)}</div></li>`).join("");
+    return `<section id="last-week" class="wrap recap">
+      <div class="sec-head"><div><h2>Last week: week ${wk} results</h2><p>Every pick locked before kickoff and graded on the final score. Totals are graded at -110, moneylines at the locked price.</p></div></div>
+      <div class="kpis">
+        <div class="kpi dark"><div class="k">High-profit edges</div><div class="v">${t(edges)}</div><div class="s">${edges.length ? roi(edges) : "none last week"}</div></div>
+        <div class="kpi"><div class="k">3★+ picks</div><div class="v">${t(star3)}</div><div class="s">${roi(star3)}</div></div>
+        <div class="kpi"><div class="k">Every pick</div><div class="v">${t(rows)}</div><div class="s">${roi(rows)}</div></div>
+        <div class="kpi"><div class="k">Moneyline · totals</div><div class="v">${t(rows.filter(r => r.market === "moneyline"))} · ${t(rows.filter(r => r.market === "total"))}</div><div class="s">${decided.length} graded</div></div>
+      </div>
+      ${list ? `<ul>${list}</ul>` : ""}
+      ${i >= 0 ? `<button type="button" class="btn" data-week="${i}">See every week ${wk} pick</button>` : ""}
+    </section>`;
+  }
+
   function topPicksHtml(picks) {
     const top = picks.filter(p => p.stars >= 3 && !isEdge(p))
       .sort((a, b) => b.stars - a.stars || agreeCount(b.trends) - agreeCount(a.trends) || b.hit_chance - a.hit_chance);
@@ -388,7 +447,7 @@ footer p { max-width: 820px; margin: 0 0 8px; }
       const g = gameOf(p.game_id);
       const tier = p.gap >= 9 ? `<span class="tier">Strong · ${p.gap} off</span>` : `<span class="tier edge">Edge · ${p.gap} off</span>`;
       return `<article class="card">
-        <div class="meta"><span>${esc(matchup(g))} · Total</span><span>${esc(kickoff(g))}${started(g) ? " · started" : ""}</span></div>
+        <div class="meta"><span>${esc(matchup(g))} · Total</span><span>${status(p, g)}</span></div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="pick">${esc(p.pick_label)} <small>${odds(p.price)}</small></div>${tier}</div>
         ${gapBar(p)}
         <div class="rate">${starHtml(p.stars)}<span class="hit">Hits ${pct(p.hit_chance)}</span><span class="price value">Edge +${(100 * p.edge).toFixed(1)} pts · break-even ${pct(p.break_even)}</span></div>
@@ -402,6 +461,7 @@ footer p { max-width: 820px; margin: 0 0 8px; }
       <div class="edge-proof">
         <div><div class="v">+11%</div><div class="k">return, 2020-2024 backtest (153 bets at -110)</div></div>
         <div><div class="v">57% · 62%</div><div class="k">hit rate at 6-9 and 9+ points off, 2019-2024</div></div>
+        <div><div class="v">15-6</div><div class="k">2025 holdout, a season W2 never trained on (71% against the closing line)</div></div>
         <div><div class="v">${t.n ? `${t.w}-${t.l}` : "–"}</div><div class="k">${t.n ? `this season (${pct(t.hit)}, ROI ${(t.roi >= 0 ? "+" : "") + (100 * t.roi).toFixed(0)}% at -110)` : "this season: none graded yet"}</div></div>
       </div>
     </section></div>`;
@@ -417,7 +477,7 @@ footer p { max-width: 820px; margin: 0 0 8px; }
       if (day !== lastDay) { rows += `<div class="day">${esc(day)}</div>`; lastDay = day; }
       const { moneyline: ml, total: tot } = byGame.get(g.game_id);
       const cell = (p, k) => !p ? `<div class="gp"><span class="k">${k}</span><span class="l muted">–</span></div>` :
-        `<div class="gp"><span class="k">${k}</span><div class="row"><span class="l">${esc(p.market === "moneyline" ? `${p.pick_team} ${odds(p.price)}` : p.pick_label)}</span>${starHtml(p.stars)}</div>${meter(p.trends, true)}</div>`;
+        `<div class="gp"><span class="k">${k}</span><div class="row"><span class="l">${esc(p.market === "moneyline" ? `${p.pick_team} ${odds(p.price)}` : p.pick_label)}</span>${starHtml(p.stars)}${resBadge(resultOf(p.game_id, p.market))}</div>${meter(p.trends, true)}</div>`;
       const more = p => !p ? "" : `<div><h4>${esc(p.market === "moneyline" ? `${p.pick_team} to win ${odds(p.price)}` : p.pick_label)} · hits ${pct(p.hit_chance)} ${priceTag(p)}</h4>${chips(p.trends)}<p>${(p.reasons || []).filter(r => !/^(Wins about|W2 total|Offenses )/.test(r) && !/ offense \d+ vs /.test(r)).map(r => esc(r.replace("(needs ", "(break-even "))).join(" · ")}</p></div>`;
       rows += `<details class="game"><summary>
           <div class="who">${esc(matchup(g))}<small>${esc(kickoff(g))}${g.roof === "outdoor" && g.wind_mph != null ? ` · wind ${Math.round(g.wind_mph)} mph` : g.roof && g.roof !== "outdoor" ? " · indoors" : ""}</small></div>
@@ -506,9 +566,10 @@ footer p { max-width: 820px; margin: 0 0 8px; }
     const b = state.bets;
     const picks = b.picks || [], props = b.props || [];
     const edges = picks.filter(isEdge).sort((a, z) => z.gap - a.gap);
+    const recap = recapHtml(b);
     $("app").innerHTML = heroHtml(b, picks, edges, props)
-      + `<nav class="jump" aria-label="Sections"><div class="wrap"><a href="#top-picks">Top picks</a><a href="#edges">High-profit edges</a><a href="#slate">Every game</a><a href="#props">Prop streaks</a><a href="#record">The record</a></div></nav>`
-      + topPicksHtml(picks) + edgesHtml(edges) + slateHtml(picks) + `<div id="props-wrap">${propsHtml(props)}</div>` + `<div id="record-wrap">${recordHtml()}</div>`;
+      + `<nav class="jump" aria-label="Sections"><div class="wrap">${recap ? `<a href="#last-week">Last week</a>` : ""}<a href="#top-picks">Top picks</a><a href="#edges">High-profit edges</a><a href="#slate">Every game</a><a href="#props">Prop streaks</a><a href="#record">The record</a></div></nav>`
+      + recap + topPicksHtml(picks) + edgesHtml(edges) + slateHtml(picks) + `<div id="props-wrap">${propsHtml(props)}</div>` + `<div id="record-wrap">${recordHtml()}</div>`;
     $("foot-meta").textContent = `Data: nflverse; lines: nflverse schedules and The Odds API. Updated ${b.updated}.`;
     document.documentElement.style.setProperty("--bar-h", $("bar").offsetHeight + "px");
     spy();
@@ -533,6 +594,8 @@ footer p { max-width: 820px; margin: 0 0 8px; }
       rerender("props-wrap", propsHtml(state.bets.props || [])); return;
     }
     if (e.target.closest("#more-props")) { state.propShow += 12; rerender("props-wrap", propsHtml(state.bets.props || [])); return; }
+    const wb = e.target.closest("[data-week]");
+    if (wb) { $("week").value = wb.dataset.week; loadWeek(state.weeks[+wb.dataset.week]); window.scrollTo(0, 0); return; }
     const r = e.target.closest("[data-rec]");
     if (r) { state.recLive = r.dataset.rec === "live"; rerender("record-wrap", recordHtml()); }
   });
@@ -557,6 +620,7 @@ footer p { max-width: 820px; margin: 0 0 8px; }
     try {
       const idx = await (await fetch("data/index.json", { cache: "no-cache" })).json();
       const weeks = idx.weeks || [];
+      state.weeks = weeks;
       $("week").innerHTML = weeks.map((w, i) => `<option value="${i}">${w.season} Week ${w.week}</option>`).join("");
       if (weeks.length < 2) $("week-wrap").hidden = true;
       const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
