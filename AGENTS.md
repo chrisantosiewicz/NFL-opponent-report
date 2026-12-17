@@ -32,6 +32,7 @@ Start here, then read at most one `CONTEXT.md`. The pipeline in one screen: [CON
 | changing the one-pager | [report/CONTEXT.md](report/CONTEXT.md) |
 | changing the live or archive page | [site/CONTEXT.md](site/CONTEXT.md) |
 | publishing this week's staff notes | [site/notes/CONTEXT.md](site/notes/CONTEXT.md) |
+| checking code quality | `/ponytail:ponytail-audit` (bugs, risks, bloat) and `/egm:egm-drift-report` (docs vs code); last run: [docs/quality](docs/quality/README.md) |
 | asked for status | newest `site/reports/*.html`, `site/notes/` vs `site/notes/drafts/`, the last Actions run |
 
 ## The one rule
