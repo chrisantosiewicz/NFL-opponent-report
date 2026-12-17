@@ -798,3 +798,36 @@ season,week,game_id,player,market,line,books,fetched_at
 2026,14,2026_14_TEN_DET,Tony Pollard,rush_yds,68.0,8,2026-12-12 16:29 UTC
 2026,14,2026_14_TEN_DET,Xavier Restrepo,rec_yds,35.5,6,2026-12-12 16:29 UTC
 2026,14,2026_14_TEN_DET,Xavier Restrepo,receptions,3.5,6,2026-12-12 16:29 UTC
+2026,15,2026_15_SF_LAC,Brock Purdy,pass_yds,263.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Brock Purdy,rush_yds,18.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Charlie Kolar,rec_yds,8.5,6,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Charlie Kolar,receptions,1.5,6,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Christian McCaffrey,rec_yds,33.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Christian McCaffrey,receptions,3.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Christian McCaffrey,rush_yds,63.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,David Njoku,rec_yds,23.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,David Njoku,receptions,2.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Deebo Samuel,rec_yds,39.0,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Deebo Samuel,receptions,3.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Deebo Samuel,rush_yds,7.5,7,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,George Kittle,rec_yds,55.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,George Kittle,receptions,4.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Justin Herbert,pass_yds,224.0,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Justin Herbert,rush_yds,26.0,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Kaelon Black,rush_yds,30.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Keaton Mitchell,rush_yds,6.5,4,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Keenan Allen,rec_yds,36.5,7,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Keenan Allen,receptions,3.5,7,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Ladd McConkey,rec_yds,64.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Ladd McConkey,receptions,5.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Mike Evans,rec_yds,55.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Mike Evans,receptions,3.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Omarion Hampton,rec_yds,8.0,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Omarion Hampton,receptions,1.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Omarion Hampton,rush_yds,55.5,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Oronde Gadsden II,rec_yds,8.0,6,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Oronde Gadsden II,receptions,1.5,6,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Quentin Johnston,rec_yds,45.0,8,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Quentin Johnston,receptions,3.5,6,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Tre Harris,rec_yds,30.5,3,2026-12-17 15:34 UTC
+2026,15,2026_15_SF_LAC,Tre Harris,receptions,3.5,3,2026-12-17 15:34 UTC
