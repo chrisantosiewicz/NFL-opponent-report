@@ -80,10 +80,12 @@ edged AS (
     SELECT p.*,
         -- Points W2 gives the pick at its line. Spread lines are the picked side's
         -- (home -3 / away +3); W2's margin is the home side's.
-        CASE WHEN market = 'total' AND pick = 'over'  THEN w2_total - pick_line
-             WHEN market = 'total'                    THEN pick_line - w2_total
-             WHEN pick = 'home'                       THEN w2_home_margin + pick_line
-             ELSE -w2_home_margin + pick_line END     AS edge_pts,
+        -- Rounded to 0.1 here, as the page shows it, so the tier and hit chance go by the
+        -- shown number (W2 -1.48 vs +1.5 is 2.98: shown "3.0 pts", so a spread watch).
+        round(CASE WHEN market = 'total' AND pick = 'over'  THEN w2_total - pick_line
+                   WHEN market = 'total'                    THEN pick_line - w2_total
+                   WHEN pick = 'home'                       THEN w2_home_margin + pick_line
+                   ELSE -w2_home_margin + pick_line END, 1) AS edge_pts,
         CASE WHEN price < 0 THEN -price / (100.0 - price) ELSE 100.0 / (price + 100.0) END AS break_even
     FROM picks p
 ),
