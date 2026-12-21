@@ -28,7 +28,7 @@ $triggers = @(
     New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday   -At "7:00AM"
     New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday   -At "9:30AM"
 )
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun `
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
 Register-ScheduledTask -TaskName "NFL W2 refresh" -Action $action -Trigger $triggers `
     -Settings $settings -Description "Run W2 and push its predictions to the NFL opponent report site" -Force
