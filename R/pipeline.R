@@ -36,7 +36,10 @@ PBP_COLUMNS <- c(
   "qb_epa",
   # field goals (kicker, distance, made or missed), so a game-winning or
   # missed kick can be one of the game recap's big moments (45_game_recap.sql)
-  "field_goal_result", "kick_distance", "kicker_player_name"
+  "field_goal_result", "kick_distance", "kicker_player_name",
+  # the running score, the game clock and touchdowns of every kind (returns
+  # too), for the recap's scoring flow and late go-ahead scores
+  "total_home_score", "total_away_score", "game_seconds_remaining", "touchdown", "td_team"
 )
 
 # Side feeds for the trade check. Each has a fixed column list so a failed

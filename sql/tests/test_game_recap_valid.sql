@@ -1,5 +1,5 @@
--- Game recap: every completed game once, one game of the week per week, an
--- excitement score in 0-100 that is the sum of its parts, at most 4 moments
+-- Game recap: every completed game once, one game of the week per week, a
+-- thrill score in 0-100 that is the sum of its parts (kept within 0-100), at most 4 moments
 -- per game (each 4.5+ points, helping a team in the game), and every player
 -- row is a leader or a breakout that meets the rule (_shared/definitions.md, "Game recap").
 SELECT game_id, 'completed game missing or doubled' AS problem
@@ -13,11 +13,18 @@ UNION ALL
 SELECT concat(season, ' week ', week), 'not exactly one game of the week'
 FROM game_recap GROUP BY season, week HAVING COUNT(*) FILTER (WHERE week_rank = 1) <> 1
 UNION ALL
-SELECT game_id, 'excitement out of range or not the sum of its parts'
+SELECT game_id, 'thrill score out of range, not the sum of its parts, or a part over its cap'
 FROM game_recap
-WHERE excitement IS NULL OR excitement < 0 OR excitement > 100
-   OR abs(excitement - (close_pts + comeback_pts + late_pts + yards_pts + overtime_pts)) > 1e-9
-   OR close_pts > 25 OR comeback_pts > 25 OR late_pts > 25 OR yards_pts > 15 OR overtime_pts NOT IN (0, 10)
+WHERE thrill IS NULL OR thrill < 0 OR thrill > 100
+   OR abs(thrill - greatest(0, least(100, fireworks_pts + clutch_pts + comeback_pts + seesaw_pts
+                                          + stars_pts + overtime_pts + dead_air_pts))) > 1e-9
+   OR fireworks_pts NOT BETWEEN 0 AND 45 OR clutch_pts NOT BETWEEN 0 AND 20 OR comeback_pts NOT BETWEEN 0 AND 20
+   OR seesaw_pts NOT BETWEEN 0 AND 10 OR stars_pts NOT BETWEEN 0 AND 15 OR overtime_pts NOT IN (0, 5)
+   OR dead_air_pts NOT BETWEEN -20 AND 0
+UNION ALL
+SELECT game_id, 'breakouts do not match the player rows'
+FROM game_recap g
+WHERE breakouts <> (SELECT COUNT(*) FROM game_recap_players p WHERE p.game_id = g.game_id AND p.is_breakout)
 UNION ALL
 SELECT game_id, 'winner does not match the score'
 FROM game_recap

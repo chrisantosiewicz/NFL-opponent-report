@@ -15,7 +15,7 @@
   --paper: #f6f7f9; --card: #ffffff; --ink: #141a26; --muted: #5c6577; --rule: #dde1e8;
   --accent: #c83803; --good: #1d7a46; --good-bg: #e3f4ea; --bad: #b42318; --bad-bg: #fde8e6;
   --none: #5c6577; --none-bg: #eceef2; --gold: #9a6a00; --gold-bg: #fff4d6;
-  --s1: #c83803; --s2: #1f5fa8; --s3: #7a3fb0; --s4: #1d7a46; --s5: #9a6a00;
+  --s1: #c83803; --s2: #1f5fa8; --s3: #7a3fb0; --s4: #1d7a46; --s5: #9a6a00; --s6: #0f7c86; --cold: #3d6f99; --cold-bg: #e5eef6;
   --display: "Saira Condensed", "Arial Narrow", Arial, sans-serif;
   --body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -23,11 +23,11 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --paper: #0f131b; --card: #161c27; --ink: #e9ecf1; --muted: #9aa3b3; --rule: #2a3242; --accent: #ff6b2c;
   --good: #5fd08f; --good-bg: #12301f; --bad: #ff8a7a; --bad-bg: #3a1a17; --none: #9aa3b3; --none-bg: #232a37;
-  --gold: #f2c14e; --gold-bg: #3a2f12; --s1: #ff6b2c; --s2: #6ea8f0; --s3: #b48ae6; --s4: #5fd08f; --s5: #f2c14e; color-scheme: dark } }
+  --gold: #f2c14e; --gold-bg: #3a2f12; --s1: #ff6b2c; --s2: #6ea8f0; --s3: #b48ae6; --s4: #5fd08f; --s5: #f2c14e; --s6: #4fc6cf; --cold: #8ab8f0; --cold-bg: #172a42; color-scheme: dark } }
 :root[data-theme="dark"] {
   --paper: #0f131b; --card: #161c27; --ink: #e9ecf1; --muted: #9aa3b3; --rule: #2a3242; --accent: #ff6b2c;
   --good: #5fd08f; --good-bg: #12301f; --bad: #ff8a7a; --bad-bg: #3a1a17; --none: #9aa3b3; --none-bg: #232a37;
-  --gold: #f2c14e; --gold-bg: #3a2f12; --s1: #ff6b2c; --s2: #6ea8f0; --s3: #b48ae6; --s4: #5fd08f; --s5: #f2c14e; color-scheme: dark }
+  --gold: #f2c14e; --gold-bg: #3a2f12; --s1: #ff6b2c; --s2: #6ea8f0; --s3: #b48ae6; --s4: #5fd08f; --s5: #f2c14e; --s6: #4fc6cf; --cold: #8ab8f0; --cold-bg: #172a42; color-scheme: dark }
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 14px; line-height: 1.45; }
@@ -51,7 +51,7 @@ h1 { font-family: var(--display); font-weight: 700; font-size: clamp(30px, 6vw, 
 h2.sec { font-family: var(--display); font-weight: 700; font-size: 19px; letter-spacing: 0.06em; text-transform: uppercase; margin: 22px 0 8px; }
 h2.sec small { font: 400 13px var(--body); letter-spacing: 0; text-transform: none; color: var(--muted); margin-left: 8px; }
 
-.tally { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding-block: 12px 4px; }
+.tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-block: 12px 4px; }
 .tile { background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px; min-width: 0; }
 .tile .v { font-family: var(--display); font-weight: 700; font-size: 30px; line-height: 1; }
 .tile .v small { font-size: 18px; color: var(--muted); }
@@ -76,15 +76,8 @@ h2.sec small { font: 400 13px var(--body); letter-spacing: 0; text-transform: no
 .chip { font: 600 12px var(--body); padding: 3px 10px; border-radius: 999px; background: var(--none-bg); color: var(--ink); white-space: nowrap; }
 .chip.hot { background: var(--gold-bg); color: var(--gold); }
 .chip.upset { background: var(--bad-bg); color: var(--bad); }
+.chip.cold { background: var(--cold-bg); color: var(--cold); }
 
-.meter { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--none-bg); margin-top: 4px; }
-.meter i { display: block; height: 100%; }
-.meter i + i { border-left: 2px solid var(--card); }
-.exc { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: center; margin-top: 12px; }
-.exc .num { font: 700 26px var(--display); line-height: 1; }
-.exc .num small { font: 400 12px var(--body); color: var(--muted); display: block; }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); grid-column: 2; }
-.legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; background: var(--c); vertical-align: -1px; }
 
 .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 14px; }
 .cols h3 { font: 700 12px var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
@@ -136,7 +129,7 @@ details .cols { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 8p
 .season-list a:hover .g { color: var(--accent); }
 .season-list .w { font: 600 12px var(--body); color: var(--muted); }
 .season-list .g { font-weight: 600; }
-.season-list .e { font: 600 13px var(--mono); color: var(--gold); }
+.season-list .e { font: 600 12px var(--body); color: var(--gold); text-align: right; }
 .empty { padding: 40px 0; color: var(--muted); }
 footer { color: var(--muted); font-size: 12px; padding-block: 16px 32px; }
 footer a { color: inherit; }
@@ -169,7 +162,7 @@ footer a { color: inherit; }
 <main class="wrap" id="app"><p class="empty">Loading the recap…</p></main>
 
 <footer class="wrap">
-  <p><strong>How to read this.</strong> Every game played this season, one week at a time. The <b>game of the week</b> has the highest excitement score, out of 100: a close finish (25 for a tie, 2.5 fewer per point of final margin), a comeback (1.5 per point of the winner's biggest deficit, up to 25), late drama (how far the win chance swung in the 4th quarter and overtime, up to 25), yardage (1 per 15 combined yards over 600, up to 15) and overtime (10). <b>Big moments</b> are each game's four plays that swung the win chance the most (nflverse's win probability with the betting line; scrimmage plays and field goals, 5 points or more), credited to the team they helped. A <b>breakout</b> is 100+ scrimmage yards (or 300+ passing) that is at least 50 (75) over the player's average since the start of last season and more than any game he had in that time. <b>Before kickoff</b>: Elo and W2 picked whichever side they gave over 50%; from Week 10 these are the calls locked at kickoff, and earlier weeks use the same pregame numbers rebuilt (W2's early weeks are a backfill, run after the fact on pregame data). The market is the closing spread and total. Yards and player lines come from the play-by-play, so they can differ a little from the box score.</p>
+  <p><strong>How to read this.</strong> Every game played this season, one week at a time. The <b>game of the week</b> is the week's most thrilling game. The pick rewards things happening, not just a close score: fireworks (3 per touchdown, 1.25 per 20+ yard play and 1.5 more at 50+, 1.5 per takeaway, 3 more for a defensive or return touchdown, up to 45), clutch scores (12.5 for each go-ahead or tying score in the last 5 minutes or overtime, up to 20), a comeback (1.25 per point of the winner's biggest deficit, up to 20), seesaw (3 per lead change, up to 10), star turns (5 per breakout game in it, up to 15) and overtime (5), minus dead air (2 per punt past 6, up to 20). <b>Big moments</b> are each game's four plays that swung the win chance the most (nflverse's win probability with the betting line; scrimmage plays and field goals, 5 points or more), credited to the team they helped. A <b>breakout</b> is 100+ scrimmage yards (or 300+ passing) that is at least 50 (75) over the player's average since the start of last season and more than any game he had in that time. <b>My model</b> is W2: it picks whichever side it gives over 50%. From Week 10 it is the call locked at kickoff; earlier weeks are a backfill, run after the fact on pregame data, and marked. The market is the closing spread and total. Yards and player lines come from the play-by-play, so they can differ a little from the box score.</p>
   <p id="foot-meta"></p>
 </footer>
 
@@ -178,9 +171,6 @@ footer a { color: inherit; }
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const state = { data: null, locked: new Map(), teams: new Map(), week: null };
-  const PARTS = [["close", "Close finish", "--s1"], ["comeback", "Comeback", "--s2"], ["late", "Late drama", "--s3"],
-                 ["yards", "Yardage", "--s4"], ["overtime", "Overtime", "--s5"]];
-
   const team = t => state.teams.get(t) || { team: t, nick: t, name: t, color: "#5c6577" };
   const nick = t => team(t).nick || t;
   const pct = p => `${Math.round(100 * p)}%`;
@@ -192,12 +182,11 @@ footer a { color: inherit; }
   const weekGames = w => state.data.games.filter(g => g.week === w).sort((a, b) => a.week_rank - b.week_rank);
   const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + "s")}`;
 
-  // The official pregame call: locked at kickoff when it was (Week 10 on), else rebuilt.
+  // My model's (W2's) pregame call: the one locked at kickoff when it was (Week 10 on).
   function calls(g) {
     const L = state.locked.get(g.game_id);
-    const elo = L && L.model_home_win != null ? L.model_home_win : g.elo_home_win;
     const w2 = L && L.w2_home_win != null ? L.w2_home_win : g.w2_home_win;
-    return { elo, w2, locked: !!L, w2_backfill: !(L && L.w2_home_win != null) && g.w2_backfill };
+    return { w2, w2_backfill: !(L && L.w2_home_win != null) && g.w2_backfill };
   }
   const pickOf = p => p == null ? null : p > 0.5 ? "home" : p < 0.5 ? "away" : null;
   function grade(g, p) {           // true / false / null (tie or no call)
@@ -207,19 +196,28 @@ footer a { color: inherit; }
   }
   function marketFav(g) { return g.home_line == null || g.home_line === 0 ? null : g.home_line < 0 ? g.home : g.away; }
 
-  function chipsFor(g, all) {
+  function chipList(g) {
     const out = [];
-    if (g.margin === 0) out.push(["Tie", "hot"]);
-    else if (g.margin <= 3) out.push([`Decided by ${g.margin}`, "hot"]);
-    if (g.overtime) out.push(["Overtime", "hot"]);
+    if (g.late_scores >= 2) out.push([`${g.late_scores} go-ahead or tying scores in the last 5 minutes`, "hot"]);
+    else if (g.late_scores === 1) out.push(["Go-ahead or tying score in the last 5 minutes", "hot"]);
     if (g.comeback >= 10 && g.winner) out.push([`${nick(g.winner)} came back from ${g.comeback} down`, "hot"]);
+    if (g.overtime) out.push(["Overtime", "hot"]);
+    if (g.touchdowns >= 8) out.push([`${g.touchdowns} touchdowns`, "hot"]);
+    if (g.non_offense_tds) out.push([g.non_offense_tds === 1 ? "Defensive or return TD" : `${g.non_offense_tds} defensive or return TDs`, "hot"]);
+    if (g.explosive_plays >= 12) out.push([`${g.explosive_plays} plays of 20+ yards`, ""]);
     if (g.lead_changes >= 3) out.push([plural(g.lead_changes, "lead change"), ""]);
-    if (g.points.late >= 20) out.push(["Swung late", ""]);
-    if (g.total_yards >= 750) out.push([`${g.total_yards} total yards`, ""]);
+    if (g.breakouts) out.push([plural(g.breakouts, "breakout game"), ""]);
+    if (g.margin === 0) out.push(["Tie", ""]);
+    else if (g.margin <= 3) out.push([`Decided by ${g.margin}`, ""]);
+    if (g.punts >= 11) out.push([`${g.punts} punts`, "cold"]);
     if (g.winner && g.market_home_win != null) {
       const wp = g.winner === g.home ? g.market_home_win : 1 - g.market_home_win;
       if (wp < 0.4) out.push([`Upset: the market gave ${nick(g.winner)} ${pct(wp)}`, "upset"]);
     }
+    return out;
+  }
+  function chipsFor(g) {
+    const out = chipList(g);
     return out.length ? `<div class="chips">${out.map(([t, c]) => `<span class="chip ${c}">${esc(t)}</span>`).join("")}</div>` : "";
   }
 
@@ -231,14 +229,6 @@ footer a { color: inherit; }
       <div><div class="pts"><span class="${hw ? "lose" : ""}">${g.away_score}</span><span class="dash">–</span><span class="${aw ? "lose" : ""}">${g.home_score}</span></div>
         <div class="final">Final${g.overtime ? "/OT" : ""}</div></div>
       ${side(g.home, "home", `${g.home_yards} yards`)}
-    </div>`;
-  }
-
-  function meterHtml(g) {
-    return `<div class="exc"><div class="num">${Math.round(g.excitement)}<small>of 100</small></div>
-      <div><div class="meter" role="img" aria-label="Excitement ${Math.round(g.excitement)} of 100">${PARTS.map(([k, , c]) =>
-        g.points[k] > 0 ? `<i style="width:${g.points[k]}%;background:var(${c})" title="${esc(k)} ${g.points[k]}"></i>` : "").join("")}</div></div>
-      <div class="legend">${PARTS.filter(([k]) => g.points[k] > 0).map(([k, l, c]) => `<span style="--c:var(${c})">${l} ${Math.round(g.points[k])}</span>`).join("")}</div>
     </div>`;
   }
 
@@ -283,8 +273,7 @@ footer a { color: inherit; }
       const t = side ? g[side] : null, chance = side === "away" ? 1 - p : p;
       rows.push(`<tr><td class="m">${label}${note ? ` <span class="na">(${note})</span>` : ""}</td><td>${t ? `${esc(nick(t))} ${pct(chance)}` : "Toss-up"}</td><td>${t ? mark(grade(g, p)) : `<span class="na">No pick</span>`}</td></tr>`);
     };
-    winPick(c.elo, "Elo", c.locked ? "" : "rebuilt");
-    winPick(c.w2, "W2", c.w2_backfill ? "backfill" : (c.locked ? "" : "rebuilt"));
+    winPick(c.w2, "My model", c.w2_backfill ? "backfill" : "");
     const fav = marketFav(g);
     if (fav) {
       const ok = g.winner ? fav === g.winner : null;
@@ -294,7 +283,7 @@ footer a { color: inherit; }
     const bits = [];
     if (g.w2_home_margin != null) {
       const t = g.w2_home_margin >= 0 ? g.home : g.away;
-      bits.push(`W2 had ${nick(t)} by ${Math.abs(g.w2_home_margin).toFixed(1)}${g.w2_total != null ? ` and ${g.w2_total.toFixed(1)} points` : ""}`);
+      bits.push(`My model had ${nick(t)} by ${Math.abs(g.w2_home_margin).toFixed(1)}${g.w2_total != null ? ` and ${g.w2_total.toFixed(1)} points` : ""}`);
     }
     if (g.home_line != null) {
       const ats = homeMargin + g.home_line;
@@ -309,24 +298,23 @@ footer a { color: inherit; }
     return `<section class="box gotw"><span class="ribbon">★ Game of the week</span>
       ${scoreHtml(g)}
       <p class="muted" style="text-align:center;margin:6px 0 0">${esc(day(g.gameday))} · ${esc(team(g.home).name)} home</p>
-      ${chipsFor(g)}${meterHtml(g)}
+      ${chipsFor(g)}
       <div class="cols">
         <div><h3>Big moments</h3>${momentsHtml(g, 4)}</div>
         <div><h3>Leaders and breakouts</h3>${playersHtml(g)}</div>
-        <div><h3>The models vs the result</h3>${callsHtml(g)}</div>
+        <div><h3>My model vs the result</h3>${callsHtml(g)}</div>
       </div></section>`;
   }
 
   function gameHtml(g, n) {
     return `<article class="box game" id="g-${esc(g.game_id)}">
-      <div class="rank"><span>#${g.week_rank} of ${n} · ${esc(day(g.gameday))}</span><span>Excitement <b>${Math.round(g.excitement)}</b></span></div>
+      <div class="rank"><span>#${g.week_rank} of ${n} · ${esc(day(g.gameday))}</span></div>
       ${scoreHtml(g)}${chipsFor(g)}
       <div style="margin-top:8px">${momentsHtml(g, 2)}</div>
-      <details><summary>All moments, leaders, and the models' calls</summary>
-        ${meterHtml(g)}
+      <details><summary>All moments, leaders, and my model's call</summary>
         <div class="cols"><div><h3>Big moments</h3>${momentsHtml(g, 4)}</div>
         <div><h3>Leaders and breakouts</h3>${playersHtml(g)}</div>
-        <div><h3>The models vs the result</h3>${callsHtml(g)}</div></div>
+        <div><h3>My model vs the result</h3>${callsHtml(g)}</div></div>
       </details></article>`;
   }
 
@@ -347,7 +335,6 @@ footer a { color: inherit; }
   function tallyHtml(games) {
     const done = games.filter(g => g.winner);
     const t = f => { const r = done.map(f).filter(x => x !== null); return [r.filter(Boolean).length, r.length]; };
-    const [eloR, eloN] = t(g => grade(g, calls(g).elo));
     const [w2R, w2N] = t(g => calls(g).w2 == null ? null : grade(g, calls(g).w2));
     const [mR, mN] = t(g => { const f = marketFav(g); return f ? f === g.winner : null; });
     let upset = null;
@@ -358,8 +345,7 @@ footer a { color: inherit; }
     }
     const tile = (v, n, l) => `<div class="tile"><div class="v">${v}${n != null ? `<small> of ${n}</small>` : ""}</div><div class="l">${l}</div></div>`;
     return `<div class="tally">
-      ${tile(eloR, eloN, "Elo picked the winner")}
-      ${tile(w2R, w2N, "W2 picked the winner")}
+      ${tile(w2R, w2N, "My model picked the winner")}
       ${tile(mR, mN, "The market favorite won")}
       ${upset && upset.wp < 0.5 ? tile(esc(nick(upset.g.winner)), null, `Biggest upset: the market gave them ${pct(upset.wp)}`) : tile("—", null, "No upsets")}
     </div>`;
@@ -370,7 +356,7 @@ footer a { color: inherit; }
     return `<div class="box season-list">${tops.map(g => {
       const [w, l] = g.home_score >= g.away_score ? [g.home, g.away] : [g.away, g.home];
       const [ws, ls] = g.home_score >= g.away_score ? [g.home_score, g.away_score] : [g.away_score, g.home_score];
-      return `<a href="#${g.week}"><span class="w">Week ${g.week}</span><span class="g">${esc(nick(w))} ${ws}, ${esc(nick(l))} ${ls}${g.overtime ? " (OT)" : ""}${g.margin === 0 ? " · tie" : ""}</span><span class="e">${Math.round(g.excitement)}</span></a>`;
+      return `<a href="#${g.week}"><span class="w">Week ${g.week}</span><span class="g">${esc(nick(w))} ${ws}, ${esc(nick(l))} ${ls}${g.overtime ? " (OT)" : ""}${g.margin === 0 ? " · tie" : ""}</span><span class="e">${esc((chipList(g)[0] || [""])[0])}</span></a>`;
     }).join("")}</div>`;
   }
 
@@ -385,9 +371,9 @@ footer a { color: inherit; }
       ${tallyHtml(games)}
       <h2 class="sec">Game of the week</h2>${gotwHtml(games[0])}
       <h2 class="sec">Breakout players</h2>${breakoutsHtml(games)}
-      <h2 class="sec">Every game<small>most exciting first</small></h2>
+      <h2 class="sec">Every game<small>most thrilling first</small></h2>
       <div class="games">${games.map(g => gameHtml(g, games.length)).join("")}</div>
-      <h2 class="sec">Games of the week so far<small>excitement out of 100</small></h2>${seasonHtml()}`;
+      <h2 class="sec">Games of the week so far</h2>${seasonHtml()}`;
   }
 
   function pick(week) {
