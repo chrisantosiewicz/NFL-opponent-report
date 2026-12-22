@@ -84,12 +84,14 @@ footer { color: var(--muted); font-size: 12px; border-top: 1px solid var(--rule)
   .tile .nx { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { a.tile { transition: none; } a.tile:hover { transform: none; } }
+/* Phones: the four views on one row. */
+@media (max-width: 560px) { nav.views { width: 100%; flex-wrap: nowrap; } nav.views a { flex: 1 1 auto; text-align: center; padding: 6px 6px; font-size: 12px; white-space: nowrap; } }
 </style>
 </head>
 <body>
 <div class="bar"><div class="wrap">
   <a class="brand" href="./">NFL <b>Opponent</b> Scout</a>
-  <nav class="views" aria-label="Views"><a href="scout.html">Live scouting</a><a href="bets.html">Betting trends</a><a href="recap.html">Game recap</a><a href="archive.html">Archive</a></nav>
+  <nav class="views" aria-label="Views"><a href="recap.html">Game recap</a><a href="bets.html">Betting trends</a><a href="scout.html">Live scouting</a><a href="archive.html">Archive</a></nav>
 </div></div>
 
 <main class="wrap">

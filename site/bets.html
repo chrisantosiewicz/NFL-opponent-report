@@ -43,7 +43,9 @@ button { font: inherit; color: inherit; }
 .muted { color: var(--muted); }
 
 /* Top bar */
-.bar { background: var(--card); border-bottom: 1px solid var(--rule); position: sticky; top: 0; z-index: 10; }
+/* The notch / status-bar strip above the sticky bar stays the bar's color, so nothing scrolls through it. */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 11; background: var(--card); }
+.bar { background: var(--card); border-bottom: 1px solid var(--rule); position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10; }
 .bar .wrap { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding-block: 10px; }
 .brand { font-family: var(--display); font-weight: 700; font-size: 18px; letter-spacing: .04em; text-transform: uppercase; margin-right: auto; text-decoration: none; }
 .brand b { color: var(--accent); }
@@ -69,7 +71,7 @@ h1 { font-family: var(--display); font-size: clamp(34px, 6vw, 52px); line-height
 .kpi.dark .k, .kpi.dark .s { color: var(--edge-muted); }
 
 /* Section jump bar */
-.jump { position: sticky; top: var(--bar-h, 55px); z-index: 9; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--rule); }
+.jump { position: sticky; top: calc(var(--bar-h, 56px) + env(safe-area-inset-top, 0px) - 1px); z-index: 9; background: var(--paper); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
 .jump .wrap { display: flex; gap: 6px; overflow-x: auto; padding-block: 8px; scrollbar-width: none; }
 .jump a { flex: none; font-size: 13px; font-weight: 500; text-decoration: none; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--card); color: var(--ink2); }
 .jump a.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
@@ -236,13 +238,15 @@ footer p { max-width: 820px; margin: 0 0 8px; }
   .kpi .v { font-size: 26px; }
   h2 { font-size: 24px; }
 }
+/* Phones: the four views on one row. */
+@media (max-width: 560px) { nav.views { width: 100%; flex-wrap: nowrap; } nav.views a { flex: 1 1 auto; text-align: center; padding: 6px 6px; font-size: 12px; white-space: nowrap; } }
 </style>
 </head>
 <body>
 
 <div class="bar" id="bar"><div class="wrap">
   <a class="brand" href="./">NFL <b>Opponent</b> Scout</a>
-  <nav class="views" aria-label="Views"><a href="scout.html">Live scouting</a><a href="bets.html" aria-current="page">Betting trends</a><a href="recap.html">Game recap</a><a href="archive.html">Archive</a></nav>
+  <nav class="views" aria-label="Views"><a href="recap.html">Game recap</a><a href="bets.html" aria-current="page">Betting trends</a><a href="scout.html">Live scouting</a><a href="archive.html">Archive</a></nav>
   <label class="ctl" for="week" id="week-wrap">Week <select id="week"></select></label>
 </div></div>
 
@@ -571,7 +575,7 @@ footer p { max-width: 820px; margin: 0 0 8px; }
       + `<nav class="jump" aria-label="Sections"><div class="wrap">${recap ? `<a href="#last-week">Last week</a>` : ""}<a href="#top-picks">Top picks</a><a href="#edges">High-profit edges</a><a href="#slate">Every game</a><a href="#props">Prop streaks</a><a href="#record">The record</a></div></nav>`
       + recap + topPicksHtml(picks) + edgesHtml(edges) + slateHtml(picks) + `<div id="props-wrap">${propsHtml(props)}</div>` + `<div id="record-wrap">${recordHtml()}</div>`;
     $("foot-meta").textContent = `Data: nflverse; lines: nflverse schedules and The Odds API. Updated ${b.updated}.`;
-    document.documentElement.style.setProperty("--bar-h", $("bar").offsetHeight + "px");
+    document.documentElement.style.setProperty("--bar-h", $("bar").getBoundingClientRect().height + "px");
     spy();
   }
   const rerender = (id, html) => { $(id).innerHTML = html; };

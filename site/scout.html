@@ -24,7 +24,7 @@
   --paper: #0f131b; --card: #161c27; --ink: #e9ecf1; --muted: #9aa3b3; --rule: #2a3242;
   --dot: #4a5468; --accent: #ff6b2c; --warn: #f0a050; --hi: #2a1d16; color-scheme: dark }
 
-body { background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 14px; line-height: 1.45; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 14px; line-height: 1.45; }
 .wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--card); }
 
@@ -211,13 +211,15 @@ table.props td b { font-family: var(--mono); font-weight: 500; }
   .row { grid-template-columns: minmax(72px, 1fr) 62px minmax(70px, 1.3fr) 40px; gap: 6px; }
 }
 @media (prefers-reduced-motion: no-preference) { .strip circle.me { transition: cx 0.25s ease; } }
+/* Phones: the four views on one row. */
+@media (max-width: 560px) { nav.views { width: 100%; flex-wrap: nowrap; } nav.views a { flex: 1 1 auto; text-align: center; padding: 6px 6px; font-size: 12px; white-space: nowrap; } }
 </style>
 </head>
 <body>
 
 <div class="bar"><div class="wrap">
   <a class="brand" href="./" id="brand" title="Pick your team">Bears <b>Opponent</b> Scout</a>
-  <nav class="views" aria-label="Views"><a href="scout.html" aria-current="page">Live scouting</a><a href="bets.html">Betting trends</a><a href="recap.html">Game recap</a><a href="archive.html" id="archive-link">Archive</a></nav>
+  <nav class="views" aria-label="Views"><a href="recap.html">Game recap</a><a href="bets.html">Betting trends</a><a href="scout.html" aria-current="page">Live scouting</a><a href="archive.html" id="archive-link">Archive</a></nav>
   <label class="ctl" for="team">Scouting
     <select id="team"></select></label>
   <div class="ctl" role="group" aria-label="Window" id="span-wrap">
