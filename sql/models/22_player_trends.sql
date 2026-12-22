@@ -16,7 +16,10 @@
 -- Picks per team: the QB with the most passing yards, the 2 backs with the
 -- most carries, the 4 WR/TE with the most targets (season to date).
 
-CREATE OR REPLACE TABLE player_trends AS
+-- player_game_log (built first, also read by 45_game_recap.sql): one row per
+-- game x team x player with that game's receiving, rushing and passing line,
+-- counted as above.
+CREATE OR REPLACE TABLE player_game_log AS
 WITH rec AS (
     SELECT game_id, team, receiver_id AS player_id,
            COUNT(*) AS targets, SUM(is_complete) AS receptions,
@@ -49,26 +52,25 @@ keys AS (
     SELECT game_id, team, player_id FROM rec
     UNION SELECT game_id, team, player_id FROM rush
     UNION SELECT game_id, team, player_id FROM pass
-),
+)
 
-game_log AS (
-    SELECT k.game_id, k.team, k.player_id,
-           COALESCE(r.targets, 0) AS targets, COALESCE(r.receptions, 0) AS receptions,
-           COALESCE(r.rec_yards, 0) AS rec_yards, COALESCE(r.rec_td, 0) AS rec_td,
-           COALESCE(u.carries, 0) AS carries, COALESCE(u.rush_yards, 0) AS rush_yards,
-           COALESCE(u.rush_td, 0) AS rush_td,
-           COALESCE(p.completions, 0) AS completions, COALESCE(p.pass_yards, 0) AS pass_yards,
-           COALESCE(p.pass_td, 0) AS pass_td
-    FROM keys k
-    LEFT JOIN rec  r USING (game_id, team, player_id)
-    LEFT JOIN rush u USING (game_id, team, player_id)
-    LEFT JOIN pass p USING (game_id, team, player_id)
-),
+SELECT k.game_id, k.team, k.player_id,
+       COALESCE(r.targets, 0) AS targets, COALESCE(r.receptions, 0) AS receptions,
+       COALESCE(r.rec_yards, 0) AS rec_yards, COALESCE(r.rec_td, 0) AS rec_td,
+       COALESCE(u.carries, 0) AS carries, COALESCE(u.rush_yards, 0) AS rush_yards,
+       COALESCE(u.rush_td, 0) AS rush_td,
+       COALESCE(p.completions, 0) AS completions, COALESCE(p.pass_yards, 0) AS pass_yards,
+       COALESCE(p.pass_td, 0) AS pass_td
+FROM keys k
+LEFT JOIN rec  r USING (game_id, team, player_id)
+LEFT JOIN rush u USING (game_id, team, player_id)
+LEFT JOIN pass p USING (game_id, team, player_id);
 
-windowed AS (
+CREATE OR REPLACE TABLE player_trends AS
+WITH windowed AS (
     SELECT w.season, w.as_of_week, w.team, w.week, w.in_last4, l.*  EXCLUDE (team)
     FROM game_windows w
-    JOIN game_log l ON l.game_id = w.game_id AND l.team = w.team
+    JOIN player_game_log l ON l.game_id = w.game_id AND l.team = w.team
 ),
 
 totals AS (

@@ -102,6 +102,20 @@ Implemented in `sql/models/44_big_moments.sql`, with the plays each call was gra
 | Best moment (per call) | Among the plays a call was graded on (`report_card_plays`), the one that raised our chance to win the most, when 4.5+ points; shown under the call even if bigger plays fill the strip (added Dec 4, 2026, so close calls like Carlson's +4.8 catch in week 12 show). |
 | Never graded | EPA decides every verdict. A call is about what happens over the whole game, not when its plays happened (Dec 4, 2026). Each moment names the calls whose graded plays include it, or "no call". |
 
+## Game recap (added Dec 22, 2026)
+
+Implemented in `sql/models/45_game_recap.sql`; shown on `site/recap.html`. Never graded: it describes games already played.
+
+| Item | Definition |
+|------|-----------|
+| Excitement score | 0-100, the sum of: close finish (25 minus 2.5 per point of final margin: a tie 25, 3 points 17.5, 10+ points 0), comeback (1.5 per point of the winner's biggest pre-snap deficit, up to 25; a tie counts the biggest deficit either side erased), late drama (8 x the 4th quarter and overtime win-probability travel, the sum of every play's `vegas_wpa` swing either way, up to 25), yardage (1 per 15 combined scrimmage yards over 600, up to 15) and overtime (10). 2026 weeks 1-15: median 21, 90th percentile 65. |
+| Game of the week | The week's highest excitement score (ties: earlier `game_id`). |
+| Big moments (recap) | Each game's 4 plays with the biggest `vegas_wpa` swing, 4.5+ points, from scrimmage plays and field goals, credited to the team whose chance went up. Unlike the report card's big moments (above), they belong to the game, not to one side. |
+| Lead change | The leader flips, counted on every play's pre-snap score and the final; a tie in between doesn't reset it. |
+| Leaders | Each game's top passer, rusher and receiver by yards (play-by-play counts, as in `player_trends`). |
+| Breakout | 100+ scrimmage yards with at least 50 over the player's per-game average since the start of last season and more than any game he had in that time; or the same for passing at 300+ and 75 over. A player with no earlier game qualifies on the yards alone. The week's breakouts are ranked by yards over the usual (passing x 0.4). 2026 weeks 1-15: 2 to 10 scrimmage and 0 to 3 passing breakouts a week. |
+| Before kickoff | Elo and W2 pick the side they give over 50%; the market's pick is the spread favorite. From Week 10 of 2026 the page shows the calls locked at kickoff (`predictions-<season>.json`); earlier weeks use the same pregame numbers rebuilt (`game_predictions`, `w2_predictions`, W2's backfill marked). A tie counts as neither right nor wrong. |
+
 ## Pick stars (added Nov 24, 2026)
 
 Stars blend the edge against the price with the chance the pick hits (changed Nov 29, 2026; before that, Nov 25-29, they rated only the hit chance, and before Nov 25 only the edge against the line). Implemented in `sql/models/39_pick_stars.sql` (W2's moneyline and total) and `40_prop_stars.sql` (player props, from `config/prop_lines.csv`); props are unrated leans for now.
