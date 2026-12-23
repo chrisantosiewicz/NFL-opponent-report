@@ -24,8 +24,9 @@
 -- Built first, then read by game_recap:
 --   game_recap_moments   each game's 4 plays with the biggest win-probability
 --                        swing (4.5+ points, like 44_big_moments.sql), from
---                        scrimmage plays and field goals
---   game_recap_players   each game's leaders (passing, rushing, receiving) and
+--                        scrimmage plays and field goals (in_game_top), plus
+--                        each team's 3 biggest that helped it, for "Your team"
+--   game_recap_players   each team's leaders in each game (passing, rushing, receiving) and
 --                        breakout games: 100+ scrimmage yards (or 300+ passing),
 --                        50+ (75+) over the player's average since the start of
 --                        last season, and more than any game he had in that time
@@ -51,16 +52,18 @@ WITH plays AS (
 ),
 
 ranked AS (
-    SELECT p.*, ROW_NUMBER() OVER (PARTITION BY p.game_id ORDER BY abs(p.vegas_wpa) DESC, p.play_id) AS swing_rank
+    SELECT p.*, CASE WHEN p.vegas_wpa > 0 THEN p.offense ELSE p.defense END AS helped,  -- the team whose chance went up
+           ROW_NUMBER() OVER (PARTITION BY p.game_id ORDER BY abs(p.vegas_wpa) DESC, p.play_id) AS swing_rank,
+           ROW_NUMBER() OVER (PARTITION BY p.game_id, CASE WHEN p.vegas_wpa > 0 THEN p.offense ELSE p.defense END
+                              ORDER BY abs(p.vegas_wpa) DESC, p.play_id) AS team_rank
     FROM plays p
     WHERE p.game_id IN (SELECT game_id FROM stg_team_games WHERE is_home AND is_complete) AND abs(p.vegas_wpa) >= 0.045
 )
 
-SELECT r.game_id, g.season, g.week, r.play_id, r.swing_rank, r.offense, r.play, r.situation,
-       CASE WHEN r.vegas_wpa > 0 THEN r.offense ELSE r.defense END AS helped,  -- the team whose chance went up
-       100 * abs(r.vegas_wpa)                                      AS swing
+SELECT r.game_id, g.season, g.week, r.play_id, r.swing_rank, r.team_rank, r.swing_rank <= 4 AS in_game_top,
+       r.offense, r.play, r.situation, r.helped, 100 * abs(r.vegas_wpa) AS swing
 FROM ranked r JOIN stg_team_games g ON g.game_id = r.game_id AND g.is_home
-WHERE r.swing_rank <= 4;
+WHERE r.swing_rank <= 4 OR r.team_rank <= 3;
 
 CREATE OR REPLACE TABLE game_recap_players AS
 WITH lines AS (
@@ -97,9 +100,9 @@ flagged AS (
                                      AND l.scrimmage_yards > h.best_scrimmage) AS scrimmage_breakout,
            (l.pass_yards >= 300 AND l.pass_yards >= h.avg_pass + 75
                                 AND l.pass_yards > h.best_pass)                AS passing_breakout,
-           ROW_NUMBER() OVER (PARTITION BY l.game_id ORDER BY l.pass_yards DESC, l.player_id)  AS pass_rank,
-           ROW_NUMBER() OVER (PARTITION BY l.game_id ORDER BY l.rush_yards DESC, l.player_id)  AS rush_rank,
-           ROW_NUMBER() OVER (PARTITION BY l.game_id ORDER BY l.rec_yards DESC, l.player_id)   AS rec_rank
+           ROW_NUMBER() OVER (PARTITION BY l.game_id, l.team ORDER BY l.pass_yards DESC, l.player_id)  AS pass_rank,
+           ROW_NUMBER() OVER (PARTITION BY l.game_id, l.team ORDER BY l.rush_yards DESC, l.player_id)  AS rush_rank,
+           ROW_NUMBER() OVER (PARTITION BY l.game_id, l.team ORDER BY l.rec_yards DESC, l.player_id)   AS rec_rank
     FROM lines l
     JOIN history h USING (game_id, player_id)
     LEFT JOIN (SELECT gsis_id, any_value(display_name) AS display_name, any_value(position) AS position
@@ -119,7 +122,8 @@ SELECT season, week, game_id, team, player_id, name, position,
        greatest(CASE WHEN scrimmage_breakout THEN scrimmage_yards - avg_scrimmage END,
                 CASE WHEN passing_breakout THEN 0.4 * (pass_yards - avg_pass) END) AS breakout_over
 FROM flagged
-WHERE pass_rank = 1 OR rush_rank = 1 OR rec_rank = 1 OR scrimmage_breakout OR passing_breakout;
+WHERE (pass_rank = 1 AND pass_yards > 0) OR (rush_rank = 1 AND rush_yards > 0) OR (rec_rank = 1 AND rec_yards > 0)
+   OR scrimmage_breakout OR passing_breakout;
 
 CREATE OR REPLACE TABLE game_recap AS
 WITH games AS (

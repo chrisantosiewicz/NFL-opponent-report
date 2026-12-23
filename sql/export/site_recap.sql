@@ -25,7 +25,8 @@ COPY (
                     w2_home_win: round(g.w2_home_win, 4), w2_home_margin: round(g.w2_home_margin, 1),
                     w2_total: round(g.w2_total, 1), w2_backfill: g.w2_backfill,
                     moments: (SELECT COALESCE(list({offense: m.offense, play: m.play, situation: m.situation,
-                                                    helped: m.helped, swing: round(m.swing, 1)} ORDER BY m.swing_rank), [])
+                                                    helped: m.helped, swing: round(m.swing, 1), top: m.in_game_top,
+                                                    team_rank: m.team_rank} ORDER BY m.swing_rank), [])
                               FROM game_recap_moments m WHERE m.game_id = g.game_id),
                     players: (SELECT COALESCE(list({team: p.team, name: p.name, position: p.position,
                                                     completions: p.completions, pass_yards: CAST(p.pass_yards AS INTEGER), pass_td: p.pass_td,

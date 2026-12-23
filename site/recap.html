@@ -62,6 +62,9 @@ h2.sec small { font: 400 13px var(--body); letter-spacing: 0; text-transform: no
 
 .box { background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; min-width: 0; }
 .gotw { border: 2px solid var(--gold); position: relative; }
+.mine { border-left: 6px solid var(--team, var(--ink)); }
+.mine .rank { font: 600 12px var(--body); color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 8px; }
+.mine .res { font-size: 14px; }
 .ribbon { display: inline-block; font: 700 12px var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); background: var(--gold-bg); border-radius: 999px; padding: 3px 10px; margin-bottom: 10px; }
 .score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
 .side { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -245,7 +248,7 @@ footer a { color: inherit; }
   }
 
   function momentsHtml(g, n) {
-    const ms = (g.moments || []).slice(0, n);
+    const ms = (g.moments || []).filter(m => m.top !== false).slice(0, n);
     if (!ms.length) return `<p class="note">No play swung the win chance 5 points or more.</p>`;
     return ms.map(m => `<div class="moment"><div class="sw">+${Math.round(m.swing)}%<small>${esc(m.helped)}</small></div>
       <div><div class="what">${esc(m.play)}</div><div class="when">${esc(nick(m.offense))} ball · ${esc(m.situation)}</div></div></div>`).join("");
@@ -265,10 +268,13 @@ footer a { color: inherit; }
       ? `${p.pass_yards} passing yards, ${Math.round(p.pass_yards - p.avg_pass)} over his usual ${p.avg_pass}; his best since the start of ${season - 1} was ${p.best_pass}.`
       : `${p.scrimmage_yards} scrimmage yards, ${Math.round(p.scrimmage_yards - p.avg_scrimmage)} over his usual ${p.avg_scrimmage}; his best since the start of ${season - 1} was ${p.best_scrimmage}.`;
   }
+  // The game's leaders (the bigger of the two teams' leaders in each stat) and
+  // its breakouts; for one team, pass only that team's rows.
+  const STAT = { passing: "pass_yards", rushing: "rush_yards", receiving: "rec_yards" };
   function playersHtml(g) {
     const ps = g.players || [], rows = [];
     for (const role of ["passing", "rushing", "receiving"]) {
-      const p = ps.find(x => x.leads.includes(role));
+      const p = ps.filter(x => x.leads.includes(role)).sort((a, b) => b[STAT[role]] - a[STAT[role]])[0];
       if (p && !rows.includes(p)) rows.push(p);
     }
     for (const p of ps) if (p.breakout && !rows.includes(p)) rows.push(p);
@@ -319,6 +325,40 @@ footer a { color: inherit; }
     if (wk && wk.focal_team && [g.away, g.home].includes(wk.focal_team) && [g.away, g.home].includes(wk.focal_opponent))
       out.push(`<a href="reports/${state.data.season}-week${String(g.week).padStart(2, "0")}-${esc(wk.focal_opponent)}.html">${esc(nick(wk.focal_team))} one-pager</a>`);
     return `<div class="links"><span>Scouting:</span>${out.join("")}</div>`;
+  }
+
+  // The visitor's team, when they picked one on the home page (or came with
+  // ?for=TEAM): how its game went this week. Nothing shows for anyone else.
+  const myTeam = (() => {
+    const q = (new URLSearchParams(location.search).get("for") || "").toUpperCase();
+    let saved = null; try { saved = localStorage.getItem("scout.myTeam"); } catch {}
+    const t = (q || saved || "").toUpperCase();
+    return /^[A-Z]{2,3}$/.test(t) ? t : null;
+  })();
+
+  function yourTeamHtml(games) {
+    if (!myTeam || !state.teams.has(myTeam)) return "";
+    const me = team(myTeam);
+    const played = state.data.games.filter(x => x.week <= state.week && (x.home === myTeam || x.away === myTeam));
+    const w = played.filter(x => x.winner === myTeam).length, t = played.filter(x => !x.winner).length, l = played.length - w - t;
+    const record = `${w}-${l}${t ? `-${t}` : ""}`;
+    const g = games.find(x => x.home === myTeam || x.away === myTeam);
+    const head = `<h2 class="sec">Your team<small>${esc(me.name)} · ${record} through Week ${state.week} · <a href="./" style="color:inherit">change</a></small></h2>`;
+    if (!g) return `${head}<div class="box mine" style="--team:${esc(me.color)}"><p class="muted" style="margin:0">The ${esc(nick(myTeam))} were on bye in Week ${state.week}.</p></div>`;
+    const opp = g.home === myTeam ? g.away : g.home;
+    const verdict = !g.winner ? "Tied" : g.winner === myTeam ? "Won" : "Lost";
+    const mine = (g.players || []).filter(p => p.team === myTeam);
+    const helped = (g.moments || []).filter(m => m.helped === myTeam && m.team_rank <= 3).map(m => ({ ...m, top: true }));
+    const c = calls(g), side = pickOf(c.w2), pickT = side ? g[side] : null;
+    const modelLine = pickT == null ? "" : `My model picked the ${nick(pickT)} (${pct(side === "away" ? 1 - c.w2 : c.w2)}): ${grade(g, c.w2) === true ? "right" : grade(g, c.w2) === false ? "wrong" : "a tie"}.`;
+    return `${head}<section class="box mine" style="--team:${esc(me.color)}">
+      <div class="rank"><span><b class="res ${verdict === "Won" ? "ok" : verdict === "Lost" ? "no" : "na"}">${verdict}</b> ${g.home === myTeam ? "vs" : "at"} the ${esc(nick(opp))} · ${esc(day(g.gameday))}</span><span>#${g.week_rank} of ${games.length} most thrilling this week</span></div>
+      ${scoreHtml(g)}${chipsFor(g)}
+      <div class="cols">
+        <div><h3>Moments that helped the ${esc(nick(myTeam))}</h3>${helped.length ? momentsHtml({ moments: helped }, 3) : `<p class="note">No play swung their chance 5 points or more.</p>`}</div>
+        <div><h3>${esc(nick(myTeam))} leaders and breakouts</h3>${mine.length ? playersHtml({ players: mine }) : `<p class="note">No leaders this week.</p>`}</div>
+        <div><h3>My model vs the result</h3>${callsHtml(g)}</div>
+      </div>${linksHtml(g)}</section>`;
   }
 
   function gotwHtml(g) {
@@ -397,6 +437,7 @@ footer a { color: inherit; }
     $("app").innerHTML = `
       <header class="top"><h1>${esc(label)} recap</h1><div class="muted">${plural(games.length, "game")} · ${esc(range)}</div></header>
       ${tallyHtml(games)}
+      ${yourTeamHtml(games)}
       <h2 class="sec">Game of the week</h2>${gotwHtml(games[0])}
       <h2 class="sec">Breakout players</h2>${breakoutsHtml(games)}
       <h2 class="sec">Every game<small>most thrilling first</small></h2>

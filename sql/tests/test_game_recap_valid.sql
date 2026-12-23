@@ -32,8 +32,10 @@ WHERE (home_score > away_score AND winner IS DISTINCT FROM home_team)
    OR (away_score > home_score AND winner IS DISTINCT FROM away_team)
    OR (home_score = away_score AND winner IS NOT NULL)
 UNION ALL
-SELECT game_id, 'more than 4 moments'
-FROM game_recap_moments GROUP BY game_id HAVING COUNT(*) > 4
+SELECT game_id, 'more than 4 game moments, or more than 3 kept for a team outside them'
+FROM game_recap_moments GROUP BY game_id
+HAVING COUNT(*) FILTER (WHERE in_game_top) > 4
+    OR COUNT(*) FILTER (WHERE NOT in_game_top AND team_rank > 3) > 0
 UNION ALL
 SELECT m.game_id, 'moment under 4.5 points, with no line, or helping a team not in the game'
 FROM game_recap_moments m JOIN game_recap g USING (game_id)
@@ -54,7 +56,7 @@ SELECT game_id, concat(name, ': neither a leader nor a breakout')
 FROM game_recap_players
 WHERE NOT (leads_passing OR leads_rushing OR leads_receiving OR is_breakout)
 UNION ALL
-SELECT game_id, 'not exactly one leader per stat'
-FROM game_recap_players GROUP BY game_id
-HAVING COUNT(*) FILTER (WHERE leads_passing) <> 1 OR COUNT(*) FILTER (WHERE leads_rushing) <> 1
-    OR COUNT(*) FILTER (WHERE leads_receiving) <> 1;
+SELECT concat(game_id, ' ', team), 'more than one leader per stat for a team'
+FROM game_recap_players GROUP BY game_id, team
+HAVING COUNT(*) FILTER (WHERE leads_passing) > 1 OR COUNT(*) FILTER (WHERE leads_rushing) > 1
+    OR COUNT(*) FILTER (WHERE leads_receiving) > 1;
