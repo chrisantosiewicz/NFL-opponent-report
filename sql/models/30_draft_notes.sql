@@ -219,17 +219,6 @@ our_def_add AS (
     FROM moves WHERE kind = 'def_in' GROUP BY ALL
 ),
 
-shifts AS (   -- the one-pager's six watched numbers, flagged the same way
-    SELECT s.season, s.as_of_week AS week, s.team, s.situation, s.metric, s.value AS season_value,
-           l.value AS last4_value, l.n AS last4_n
-    FROM tendency_ranks s
-    JOIN tendency_ranks l USING (season, as_of_week, team, situation, metric)
-    WHERE s.span = 'season' AND l.span = 'last4' AND s.games > 4 AND l.n >= 30
-      AND (s.situation, s.metric) IN (('early_down', 'proe'), ('early_down', 'shotgun_rate'), ('early_down', 'epa_play'),
-                                     ('third_short', 'pass_rate'), ('red_zone', 'pass_rate'), ('all_neutral', 'epa_play'))
-      AND abs(l.value - s.value) >= CASE WHEN s.metric LIKE 'epa%' THEN 0.10 ELSE 0.05 END
-),
-
 dfn AS (   -- their defense, season to date (rank 1 = allows the most)
     -- Early downs use the opponent-adjusted numbers (23_defense_splits): EPA
     -- allowed vs. what the offenses they faced usually get. A soft spot is
@@ -594,14 +583,6 @@ lines AS (
     JOIN move_text mt ON mt.season = p.season AND mt.week = p.week AND mt.team = p.team AND mt.kind = 'off_in' AND mt.look_for IS NOT NULL
     UNION ALL SELECT season, week, team, 30, 'li', li_formation FROM paragraphs WHERE li_formation IS NOT NULL
     UNION ALL SELECT season, week, team, 31, 'li', li_target FROM paragraphs WHERE li_target IS NOT NULL
-    UNION ALL
-    SELECT season, week, team, 40 + ROW_NUMBER() OVER (PARTITION BY season, week, team ORDER BY situation, metric), 'li',
-           concat(CASE situation WHEN 'early_down' THEN 'Early-down ' WHEN 'third_short' THEN '3rd & 1-3 '
-                                 WHEN 'red_zone' THEN 'Red-zone ' ELSE 'Neutral-down ' END,
-                  note_metric(metric), ': ', note_value(metric, season_value), ' for the season, ',
-                  note_value(metric, last4_value), ' over the last 4 games (', last4_n,
-                  ' plays). Check early whether that''s the new normal.')
-    FROM shifts
 )
 
 SELECT l.season, l.week, l.team, m.opponent, l.line, l.kind, l.text
