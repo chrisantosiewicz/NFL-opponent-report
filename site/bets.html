@@ -56,7 +56,7 @@ select { font: 500 13px var(--body); color: var(--ink); background: var(--paper)
 
 /* Hero */
 .hero { padding-top: 28px; padding-bottom: 8px; display: grid; gap: 18px; }
-.eyebrow { font-size: 13px; font-weight: 600; color: var(--accent); }
+.hero .meta { font-size: 13px; color: var(--muted); margin-top: 4px; }
 h1 { font-family: var(--display); font-size: clamp(34px, 6vw, 52px); line-height: .95; margin: 4px 0 0; text-transform: uppercase; letter-spacing: .02em; }
 .lead { font-size: 16px; color: var(--ink2); margin: 10px 0 0; max-width: 720px; }
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
@@ -73,6 +73,7 @@ h1 { font-family: var(--display); font-size: clamp(34px, 6vw, 52px); line-height
 .jump .wrap { display: flex; gap: 6px; overflow-x: auto; padding-block: 8px; scrollbar-width: none; }
 .jump a { flex: none; font-size: 13px; font-weight: 500; text-decoration: none; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--card); color: var(--ink2); }
 .jump a.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.jump a .n { font-variant-numeric: tabular-nums; font-weight: 700; margin-left: 4px; }
 
 section { padding-top: 36px; scroll-margin-top: 110px; }
 .sec-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; margin-bottom: 14px; }
@@ -210,7 +211,7 @@ h2 { font-family: var(--display); font-size: 28px; line-height: 1; margin: 0; te
 .rec-foot { margin-top: 12px; font-size: 12px; color: var(--muted); }
 
 footer { padding: 40px 0 calc(40px + env(safe-area-inset-bottom, 0px)); color: var(--muted); font-size: 12px; }
-footer p { max-width: 820px; margin: 0 0 8px; }
+footer p { max-width: 75ch; margin: 0 0 8px; }
 
 @media (max-width: 860px) {
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -359,24 +360,23 @@ footer p { max-width: 820px; margin: 0 0 8px; }
   }
 
   // ---- sections ----
-  function heroHtml(b, picks, edges, props) {
+  // The week's counts ride on the section links instead of a row of number tiles
+  // (mostly zeros early in the week) that repeated the same links.
+  function heroHtml(b, picks, edges, props, recap) {
     const all = gradedPicks(state.preds);
     const t3 = tally(all.filter(r => r.stars >= 3));
     const top = picks.filter(p => p.stars >= 3 && !isEdge(p));
     const streaks = props.filter(p => p.streak >= 3);
+    const n = (x, title) => `<span class="n" title="${esc(title)}">${x}</span>`;
+    const rec = t3.n ? n(`${t3.w}-${t3.l}`, `3★+ picks this season: hit ${pct(t3.hit)}, ROI ${(t3.roi >= 0 ? "+" : "") + (100 * t3.roi).toFixed(1)}%`) : "";
     return `<div class="wrap hero">
       <div>
-        <div class="eyebrow">${b.season} · Week ${b.week} · updated ${esc(b.updated)}</div>
         <h1>Betting trends</h1>
+        <div class="meta">${b.season} · Week ${b.week} · updated ${esc(b.updated)}</div>
         <p class="lead">Stars rate how likely a pick is to hit. Each card shows how many of six trends back it and the win rate its price needs to break even. Bet flat stakes and skip the parlays: the aim is small, steady gains.</p>
       </div>
-      <div class="kpis">
-        <a class="kpi" href="#top-picks"><div class="k">Top picks this week</div><div class="v">${top.length}</div><div class="s">3 stars or more, outside the edges</div></a>
-        <a class="kpi dark" href="#edges"><div class="k">High-profit edges</div><div class="v">${edges.length}</div><div class="s">totals 6+ off the line</div></a>
-        <a class="kpi" href="#props"><div class="k">Prop streaks</div><div class="v">${streaks.length}</div><div class="s">3+ games in a row vs this week's line</div></a>
-        <a class="kpi" href="#record"><div class="k">3★+ picks this season</div><div class="v">${t3.n ? `${t3.w}-${t3.l}` : "–"}</div><div class="s">${t3.n ? `hit ${pct(t3.hit)} · ROI ${(t3.roi >= 0 ? "+" : "") + (100 * t3.roi).toFixed(1)}%` : "no graded picks yet"}</div></a>
-      </div>
-    </div>`;
+    </div>
+    <nav class="jump" aria-label="Sections"><div class="wrap">${recap ? `<a href="#last-week">Last week</a>` : ""}<a href="#top-picks">Top picks ${n(top.length, "3 stars or more, outside the edges")}</a><a href="#edges">High-profit edges ${n(edges.length, "totals 6+ off the line")}</a><a href="#slate">Every game</a><a href="#props">Prop streaks ${n(streaks.length, "3+ games in a row vs this week's line")}</a><a href="#record">The record ${rec}</a></div></nav>`;
   }
 
   // Last week's graded picks: the stars and the high-profit edges, locked before kickoff.
@@ -567,8 +567,7 @@ footer p { max-width: 820px; margin: 0 0 8px; }
     const picks = b.picks || [], props = b.props || [];
     const edges = picks.filter(isEdge).sort((a, z) => z.gap - a.gap);
     const recap = recapHtml(b);
-    $("app").innerHTML = heroHtml(b, picks, edges, props)
-      + `<nav class="jump" aria-label="Sections"><div class="wrap">${recap ? `<a href="#last-week">Last week</a>` : ""}<a href="#top-picks">Top picks</a><a href="#edges">High-profit edges</a><a href="#slate">Every game</a><a href="#props">Prop streaks</a><a href="#record">The record</a></div></nav>`
+    $("app").innerHTML = heroHtml(b, picks, edges, props, recap)
       + recap + topPicksHtml(picks) + edgesHtml(edges) + slateHtml(picks) + `<div id="props-wrap">${propsHtml(props)}</div>` + `<div id="record-wrap">${recordHtml()}</div>`;
     $("foot-meta").textContent = `Data: nflverse; lines: nflverse schedules and The Odds API. Updated ${b.updated}.`;
     document.documentElement.style.setProperty("--bar-h", $("bar").offsetHeight + "px");
