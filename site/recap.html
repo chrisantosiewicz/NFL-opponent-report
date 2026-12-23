@@ -127,12 +127,19 @@ summary::before { content: "+ "; } details[open] summary::before { content: "−
 details .cols { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 8px; }
 .callline { font-size: 13px; margin-top: 6px; }
 .season-list { display: grid; gap: 0; }
-.season-list a { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 10px; padding: 8px 0; border-top: 1px solid var(--rule); color: inherit; text-decoration: none; align-items: baseline; }
-.season-list a:first-child { border-top: 0; }
-.season-list a:hover .g { color: var(--accent); }
+.season-list .row { padding: 8px 0; border-top: 1px solid var(--rule); }
+.season-list .row:first-child { border-top: 0; }
+.season-list .top { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 10px; color: inherit; text-decoration: none; align-items: baseline; }
+.season-list .top:hover .g { color: var(--accent); }
 .season-list .w { font: 600 12px var(--body); color: var(--muted); }
 .season-list .g { font-weight: 600; }
 .season-list .e { font: 600 12px var(--body); color: var(--gold); text-align: right; }
+.season-list .links { margin: 4px 0 0 80px; border-top: 0; padding-top: 0; }
+.links { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.links span { color: var(--muted); }
+.links a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.links a:hover { text-decoration: underline; }
+@media (max-width: 560px) { .season-list .links { margin-left: 0; } .season-list .top { grid-template-columns: 60px minmax(0, 1fr); } .season-list .e { grid-column: 2; text-align: left; } }
 .empty { padding: 40px 0; color: var(--muted); }
 footer { color: var(--muted); font-size: 12px; padding-block: 16px 32px; }
 footer a { color: inherit; }
@@ -175,7 +182,7 @@ footer a { color: inherit; }
 (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const state = { data: null, locked: new Map(), teams: new Map(), week: null };
+  const state = { data: null, locked: new Map(), teams: new Map(), week: null, weekFiles: new Map() };
   const team = t => state.teams.get(t) || { team: t, nick: t, name: t, color: "#5c6577" };
   const nick = t => team(t).nick || t;
   const pct = p => `${Math.round(100 * p)}%`;
@@ -299,6 +306,21 @@ footer a { color: inherit; }
       ${bits.length ? `<p class="note">${esc(bits.join("; "))}.</p>` : ""}`;
   }
 
+  // Where to read more: each side's graded scouting calls (archive), that
+  // week's live scouting page when its data is on the site, and the Bears
+  // one-pager for a Bears game.
+  function linksHtml(g) {
+    const wk = state.weekFiles.get(`${state.data.season}-${g.week}`);
+    const out = [];
+    for (const t of [g.away, g.home]) {
+      out.push(`<a href="archive.html#${esc(t)}-${g.week}">Key calls on the ${esc(nick(t))}</a>`);
+      if (wk) out.push(`<a href="scout.html?week=${encodeURIComponent(wk.file)}#${esc(t)}">${esc(nick(t))} scouting page</a>`);
+    }
+    if (wk && wk.focal_team && [g.away, g.home].includes(wk.focal_team) && [g.away, g.home].includes(wk.focal_opponent))
+      out.push(`<a href="reports/${state.data.season}-week${String(g.week).padStart(2, "0")}-${esc(wk.focal_opponent)}.html">${esc(nick(wk.focal_team))} one-pager</a>`);
+    return `<div class="links"><span>Scouting:</span>${out.join("")}</div>`;
+  }
+
   function gotwHtml(g) {
     return `<section class="box gotw"><span class="ribbon">★ Game of the week</span>
       ${scoreHtml(g)}
@@ -308,7 +330,7 @@ footer a { color: inherit; }
         <div><h3>Big moments</h3>${momentsHtml(g, 4)}</div>
         <div><h3>Leaders and breakouts</h3>${playersHtml(g)}</div>
         <div><h3>My model vs the result</h3>${callsHtml(g)}</div>
-      </div></section>`;
+      </div>${linksHtml(g)}</section>`;
   }
 
   function gameHtml(g, n) {
@@ -320,6 +342,7 @@ footer a { color: inherit; }
         <div class="cols"><div><h3>Big moments</h3>${momentsHtml(g, 4)}</div>
         <div><h3>Leaders and breakouts</h3>${playersHtml(g)}</div>
         <div><h3>My model vs the result</h3>${callsHtml(g)}</div></div>
+        ${linksHtml(g)}
       </details></article>`;
   }
 
@@ -361,7 +384,7 @@ footer a { color: inherit; }
     return `<div class="box season-list">${tops.map(g => {
       const [w, l] = g.home_score >= g.away_score ? [g.home, g.away] : [g.away, g.home];
       const [ws, ls] = g.home_score >= g.away_score ? [g.home_score, g.away_score] : [g.away_score, g.home_score];
-      return `<a href="#${g.week}"><span class="w">Week ${g.week}</span><span class="g">${esc(nick(w))} ${ws}, ${esc(nick(l))} ${ls}${g.overtime ? " (OT)" : ""}${g.margin === 0 ? " · tie" : ""}</span><span class="e">${esc((chipList(g)[0] || [""])[0])}</span></a>`;
+      return `<div class="row"><a class="top" href="#${g.week}"><span class="w">Week ${g.week}</span><span class="g">${esc(nick(w))} ${ws}, ${esc(nick(l))} ${ls}${g.overtime ? " (OT)" : ""}${g.margin === 0 ? " · tie" : ""}</span><span class="e">${esc((chipList(g)[0] || [""])[0])}</span></a>${linksHtml(g)}</div>`;
     }).join("")}</div>`;
   }
 
@@ -393,6 +416,7 @@ footer a { color: inherit; }
   async function init() {
     try {
       const idx = await (await fetch("data/index.json", { cache: "no-cache" })).json().catch(() => null);
+      for (const w of idx?.weeks || []) state.weekFiles.set(`${w.season}-${w.week}`, w);
       const season = idx?.weeks?.[0]?.season ?? new Date().getFullYear() - (new Date().getMonth() < 6 ? 1 : 0);
       state.data = await (await fetch(`data/recap-${season}.json`, { cache: "no-cache" })).json();
       try {
