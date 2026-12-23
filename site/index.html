@@ -84,12 +84,14 @@ footer { color: var(--muted); font-size: 12px; border-top: 1px solid var(--rule)
   .tile .nx { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { a.tile { transition: none; } a.tile:hover { transform: none; } }
+/* Phones: the four views on one row. */
+@media (max-width: 560px) { nav.views { width: 100%; flex-wrap: nowrap; } nav.views a { flex: 1 1 auto; text-align: center; padding: 6px 6px; font-size: 12px; white-space: nowrap; } }
 </style>
 </head>
 <body>
 <div class="bar"><div class="wrap">
   <a class="brand" href="./">NFL <b>Opponent</b> Scout</a>
-  <nav class="views" aria-label="Views"><a href="scout.html">Live scouting</a><a href="bets.html">Betting trends</a><a href="archive.html">Archive</a></nav>
+  <nav class="views" aria-label="Views"><a href="recap.html">Game recap</a><a href="bets.html">Betting trends</a><a href="scout.html">Live scouting</a><a href="archive.html">Archive</a></nav>
 </div></div>
 
 <main class="wrap">
@@ -105,7 +107,7 @@ footer { color: var(--muted); font-size: 12px; border-top: 1px solid var(--rule)
   <section class="about box">
     <h2>How it works</h2>
     <p>Every Tuesday in the season, the latest nflverse play-by-play is modeled and tested, and every team gets a fresh scouting page. Injuries, lines and the forecast refresh through the weekend. Every number uses only games already played and shows its sample size.</p>
-    <div class="links"><a href="archive.html">How past calls held up</a></div>
+    <div class="links"><a href="archive.html">How past calls held up</a><a href="recap.html">Every game, recapped</a></div>
   </section>
 
   <footer>Updated 2026-12-22 20:20 UTC · Data: <a href="https://github.com/nflverse">nflverse</a> (openly licensed) ·

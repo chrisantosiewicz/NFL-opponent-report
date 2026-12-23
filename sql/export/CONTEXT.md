@@ -1,6 +1,6 @@
 # sql/export - JSON for the live and archive pages
 
-One job: write what `site/scout.html`, `site/bets.html` and `site/archive.html` fetch.
+One job: write what `site/scout.html`, `site/bets.html`, `site/recap.html` and `site/archive.html` fetch.
 
 ## Inputs
 - Working (this run): tables from `../models/`
@@ -15,6 +15,8 @@ One job: write what `site/scout.html`, `site/bets.html` and `site/archive.html` 
 6. `private_edge_alerts.sql`: every edge alert of the season with its record (`../models/41_edge_alerts.sql`) -> `records/edge-alerts-<season>.json`, also kept off the live page; `write_edge_alerts()` writes it and the open list for the "Edge alerts" issue.
 7. Report-card locks: `export_report_card_locks()` in `R/pipeline.R` writes `report_card_pregame_fresh` (`../models/31_report_card.sql`) for every game not yet kicked off to `site/data/report-card-locks-<season>.json`, keeping kicked-off games' rows as they are. Every run writes it, update runs included.
 8. `site_bets.sql`: the Betting trends page -> `site/data/bets-<season>-week<NN>.json`: the week's games, W2's star picks with their six trend checks (`../models/42_pick_trends.sql`) and the prop streaks (`../models/43_prop_streaks.sql`). `export_bets()` writes it with every week file (update runs too) and freezes started games like the week file.
+
+9. `site_recap.sql`: every completed game of the season with its thrill score, big moments, leaders, breakouts and pregame calls (`../models/45_game_recap.sql`) -> `site/data/recap-<season>.json`, for `site/recap.html`. `export_recap()` writes it on every run, update runs included.
 
 ## Outputs
 - `site/data/*.json`

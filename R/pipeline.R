@@ -33,7 +33,13 @@ PBP_COLUMNS <- c(
   # EPA up to the moment a receiver lost a fumble after a completed catch
   # (nflverse qb_epa; equals epa on every other play), so the report card can
   # grade coverage on the catch, not the fumble (31_report_card.sql)
-  "qb_epa"
+  "qb_epa",
+  # field goals (kicker, distance, made or missed), so a game-winning or
+  # missed kick can be one of the game recap's big moments (45_game_recap.sql)
+  "field_goal_result", "kick_distance", "kicker_player_name",
+  # the running score, the game clock and touchdowns of every kind (returns
+  # too), for the recap's scoring flow and late go-ahead scores
+  "total_home_score", "total_away_score", "game_seconds_remaining", "touchdown", "td_team"
 )
 
 # Side feeds for the trade check. Each has a fixed column list so a failed
@@ -640,6 +646,19 @@ export_report_cards <- function(con, season, site_dir = "site") {
   dir.create(data_dir, showWarnings = FALSE, recursive = TRUE)
   path <- file.path(normalizePath(data_dir), sprintf("report-cards-%d.json", as.integer(season)))
   run_sql_template(con, "sql/export/site_report_cards.sql", season = as.integer(season), path = path,
+                   updated = updated_stamp())
+  message("exported ", path)
+  invisible(path)
+}
+
+# Writes site/data/recap-<season>.json: every completed game of the season,
+# with its big moments, leaders and breakouts, the pregame calls next to the
+# result, and each week's game of the week, for the Game recap page.
+export_recap <- function(con, season, site_dir = "site") {
+  data_dir <- file.path(site_dir, "data")
+  dir.create(data_dir, showWarnings = FALSE, recursive = TRUE)
+  path <- file.path(normalizePath(data_dir), sprintf("recap-%d.json", as.integer(season)))
+  run_sql_template(con, "sql/export/site_recap.sql", season = as.integer(season), path = path,
                    updated = updated_stamp())
   message("exported ", path)
   invisible(path)

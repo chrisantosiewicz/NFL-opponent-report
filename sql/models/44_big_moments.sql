@@ -17,6 +17,29 @@
 -- in_strip marks each offense's top 3. One row per card x play kept.
 -- See _shared/definitions.md, "Big moments".
 
+-- One line for what happened on a scrimmage play, and one for when (quarter,
+-- clock, down and distance, the offense's score). Also read by 45_game_recap.sql.
+CREATE OR REPLACE MACRO moment_play(passer, receiver, rusher, is_pass, is_complete, is_sack, is_scramble,
+                                    is_interception, is_fumble_lost, is_pass_td, is_rush_td, yards) AS
+    concat(
+        CASE WHEN is_sack = 1 THEN concat(passer, ' sacked')
+             WHEN is_interception = 1 THEN concat(passer, ' intercepted', COALESCE(concat(' throwing to ', receiver), ''))
+             WHEN is_scramble = 1 THEN concat(COALESCE(passer, rusher, 'QB'), ' scramble')
+             WHEN is_pass = 1 AND is_complete = 1 THEN concat(passer, ' to ', COALESCE(receiver, 'a receiver'))
+             WHEN is_pass = 1 THEN concat(passer, ' incomplete', COALESCE(concat(' to ', receiver), ''))
+             ELSE concat(COALESCE(rusher, 'Run'), ' run') END,
+        CASE WHEN is_interception = 1 OR (is_pass = 1 AND is_complete = 0 AND is_sack = 0 AND is_scramble = 0) THEN ''
+             ELSE concat(', ', CAST(yards AS INTEGER), CASE WHEN abs(yards) = 1 THEN ' yard' ELSE ' yards' END) END,
+        CASE WHEN is_pass_td = 1 OR is_rush_td = 1 THEN ', touchdown' ELSE '' END,
+        CASE WHEN is_fumble_lost = 1 THEN ', fumble lost' ELSE '' END);
+
+CREATE OR REPLACE MACRO moment_situation(qtr, clock, down, ydstogo, score_differential) AS
+    concat(CASE WHEN qtr >= 5 THEN 'OT' ELSE concat('Q', CAST(qtr AS INTEGER)) END, ' ', regexp_replace(COALESCE(clock, ''), '^0', ''),
+           ', ', note_ord(CAST(down AS INTEGER)), ' & ', CAST(ydstogo AS INTEGER), ', ',
+           CASE WHEN score_differential > 0 THEN concat('up ', CAST(score_differential AS INTEGER))
+                WHEN score_differential < 0 THEN concat('down ', CAST(-score_differential AS INTEGER))
+                ELSE 'tied' END);
+
 CREATE OR REPLACE TABLE big_moments AS
 WITH
 m AS (
@@ -65,22 +88,9 @@ tagged AS (
 
 SELECT t.season, t.week, t.team, t.opponent, t.game_id, t.play_id, t.offense, t.swing_rank, t.in_strip, t.best_for_calls,
        t.qtr, t.clock, t.down, t.ydstogo, t.score_differential, t.yards_gained, t.epa, t.vegas_wpa, t.our_wp_swing,
-       concat(
-           CASE WHEN t.is_sack = 1 THEN concat(t.passer_name, ' sacked')
-                WHEN t.is_interception = 1 THEN concat(t.passer_name, ' intercepted', COALESCE(concat(' throwing to ', t.receiver_name), ''))
-                WHEN t.is_scramble = 1 THEN concat(t.passer_name, ' scramble')
-                WHEN t.is_pass = 1 AND t.is_complete = 1 THEN concat(t.passer_name, ' to ', COALESCE(t.receiver_name, 'a receiver'))
-                WHEN t.is_pass = 1 THEN concat(t.passer_name, ' incomplete', COALESCE(concat(' to ', t.receiver_name), ''))
-                ELSE concat(COALESCE(t.rusher_name, 'Run'), ' run') END,
-           CASE WHEN t.is_interception = 1 OR (t.is_pass = 1 AND t.is_complete = 0 AND t.is_sack = 0 AND t.is_scramble = 0) THEN ''
-                ELSE concat(', ', CAST(t.yards_gained AS INTEGER), CASE WHEN abs(t.yards_gained) = 1 THEN ' yard' ELSE ' yards' END) END,
-           CASE WHEN t.is_pass_td = 1 OR t.is_rush_td = 1 THEN ', touchdown' ELSE '' END,
-           CASE WHEN t.is_fumble_lost = 1 THEN ', fumble lost' ELSE '' END) AS play,
-       concat(CASE WHEN t.qtr >= 5 THEN 'OT' ELSE concat('Q', CAST(t.qtr AS INTEGER)) END, ' ', regexp_replace(COALESCE(t.clock, ''), '^0', ''),
-              ', ', note_ord(CAST(t.down AS INTEGER)), ' & ', CAST(t.ydstogo AS INTEGER), ', ',
-              CASE WHEN t.score_differential > 0 THEN concat('up ', CAST(t.score_differential AS INTEGER))
-                   WHEN t.score_differential < 0 THEN concat('down ', CAST(-t.score_differential AS INTEGER))
-                   ELSE 'tied' END) AS situation,
+       moment_play(t.passer_name, t.receiver_name, t.rusher_name, t.is_pass, t.is_complete, t.is_sack,
+                   t.is_scramble, t.is_interception, t.is_fumble_lost, t.is_pass_td, t.is_rush_td, t.yards_gained) AS play,
+       moment_situation(t.qtr, t.clock, t.down, t.ydstogo, t.score_differential) AS situation,
        COALESCE(g.calls, []) AS calls
 FROM keep t
 LEFT JOIN tagged g USING (season, week, team, play_id)

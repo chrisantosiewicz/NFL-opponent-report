@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Game Recap</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Game recap: every game played, one week at a time. The game of the week,
+   each game's big moments, leaders and breakout games, and what the models
+   said before kickoff next to the result. Data: data/recap-<season>.json
+   (sql/export/site_recap.sql), with locked calls from data/predictions-<season>.json. */
+:root {
+  --paper: #f6f7f9; --card: #ffffff; --ink: #141a26; --muted: #5c6577; --rule: #dde1e8;
+  --accent: #c83803; --good: #1d7a46; --good-bg: #e3f4ea; --bad: #b42318; --bad-bg: #fde8e6;
+  --none: #5c6577; --none-bg: #eceef2; --gold: #7f5700; --gold-bg: #fff4d6;
+  --s1: #c83803; --s2: #1f5fa8; --s3: #7a3fb0; --s4: #1d7a46; --s5: #9a6a00; --s6: #0f7c86; --cold: #3d6f99; --cold-bg: #e5eef6;
+  --display: "Saira Condensed", "Arial Narrow", Arial, sans-serif;
+  --body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #0f131b; --card: #161c27; --ink: #e9ecf1; --muted: #9aa3b3; --rule: #2a3242; --accent: #ff6b2c;
+  --good: #5fd08f; --good-bg: #12301f; --bad: #ff8a7a; --bad-bg: #3a1a17; --none: #9aa3b3; --none-bg: #232a37;
+  --gold: #f2c14e; --gold-bg: #3a2f12; --s1: #ff6b2c; --s2: #6ea8f0; --s3: #b48ae6; --s4: #5fd08f; --s5: #f2c14e; --s6: #4fc6cf; --cold: #8ab8f0; --cold-bg: #172a42; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #0f131b; --card: #161c27; --ink: #e9ecf1; --muted: #9aa3b3; --rule: #2a3242; --accent: #ff6b2c;
+  --good: #5fd08f; --good-bg: #12301f; --bad: #ff8a7a; --bad-bg: #3a1a17; --none: #9aa3b3; --none-bg: #232a37;
+  --gold: #f2c14e; --gold-bg: #3a2f12; --s1: #ff6b2c; --s2: #6ea8f0; --s3: #b48ae6; --s4: #5fd08f; --s5: #f2c14e; --s6: #4fc6cf; --cold: #8ab8f0; --cold-bg: #172a42; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 14px; line-height: 1.45; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+/* The notch / status-bar strip above the sticky bar stays the bar's color, so nothing scrolls through it. */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 11; background: var(--card); }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--card); border-bottom: 1px solid var(--rule); }
+.bar .wrap { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding-block: 10px; }
+.brand { font-family: var(--display); font-weight: 700; font-size: 18px; letter-spacing: 0.04em; text-transform: uppercase; margin-right: auto; color: inherit; text-decoration: none; }
+.brand b { color: var(--accent); }
+nav.views { display: inline-flex; flex-wrap: wrap; }
+nav.views a { font: 600 13px var(--body); text-decoration: none; color: var(--muted); border: 1px solid var(--rule); padding: 6px 12px; }
+nav.views a:first-child { border-radius: 6px 0 0 6px; }
+nav.views a:last-child { border-radius: 0 6px 6px 0; }
+nav.views a + a { border-left: 0; }
+nav.views a[aria-current="page"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.ctl { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+select { font: 500 13px var(--body); color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 8px; }
+
+header.top { padding-block: 22px 4px; display: grid; gap: 4px; }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(30px, 6vw, 44px); line-height: 1; text-transform: uppercase; margin: 0; }
+.muted { color: var(--muted); font-size: 13px; }
+h2.sec { font-family: var(--display); font-weight: 700; font-size: 19px; letter-spacing: 0.06em; text-transform: uppercase; margin: 22px 0 8px; }
+h2.sec small { font: 400 13px var(--body); letter-spacing: 0; text-transform: none; color: var(--muted); margin-left: 8px; }
+
+.tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-block: 12px 4px; }
+.tile { background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px; min-width: 0; }
+.tile .t { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.tile .v { font-family: var(--display); font-weight: 700; font-size: 30px; line-height: 1; }
+.tile .v small { font-size: 18px; color: var(--muted); }
+.tile .l { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+.box { background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+.gotw { border: 2px solid var(--gold); position: relative; }
+.mine { border-left: 6px solid var(--team, var(--ink)); }
+.mine .rank { font: 600 12px var(--body); color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 8px; }
+.mine .res { font-size: 14px; }
+.ribbon { display: inline-block; font: 700 12px var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); background: var(--gold-bg); border-radius: 999px; padding: 3px 10px; margin-bottom: 10px; }
+.score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.side { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.side.home { flex-direction: row-reverse; text-align: right; }
+.side img, .side .mono { width: 44px; height: 44px; flex: none; object-fit: contain; }
+.mono { display: inline-grid; place-items: center; border-radius: 50%; color: #fff; font: 700 13px var(--display); }
+.side .nm { font-family: var(--display); font-weight: 700; font-size: 22px; text-transform: uppercase; line-height: 1.05; min-width: 0; overflow-wrap: anywhere; }
+.side .nm small { display: block; font: 400 12px var(--body); text-transform: none; color: var(--muted); }
+.pts { font-family: var(--display); font-weight: 700; font-size: 40px; line-height: 1; white-space: nowrap; }
+.pts .lose { color: var(--muted); }
+.pts .dash { color: var(--muted); font-size: 24px; padding: 0 6px; vertical-align: middle; }
+.final { text-align: center; font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; }
+.chip { font: 600 12px var(--body); padding: 3px 10px; border-radius: 999px; background: var(--none-bg); color: var(--ink); white-space: nowrap; }
+.chip.hot { background: var(--gold-bg); color: var(--gold); }
+.chip.upset { background: var(--bad-bg); color: var(--bad); }
+.chip.cold { background: var(--cold-bg); color: var(--cold); }
+
+
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 14px; }
+.cols h3 { font: 700 12px var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
+.moment { border-top: 1px solid var(--rule); padding-block: 7px; display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 0 10px; align-items: baseline; }
+.moment:first-of-type { border-top: 0; }
+.moment .sw { font: 600 14px var(--mono); text-align: right; }
+.moment .sw small { display: block; font: 500 11px var(--body); color: var(--muted); }
+.moment .what { font-weight: 600; }
+.moment .when { font-size: 12px; color: var(--muted); }
+.plyr { border-top: 1px solid var(--rule); padding-block: 7px; }
+.plyr:first-of-type { border-top: 0; }
+.plyr .who { font-weight: 600; }
+.plyr .who .tm { font: 600 11px var(--body); color: var(--muted); margin-left: 4px; }
+.plyr .ln { font-size: 13px; }
+.plyr .why { font-size: 12px; color: var(--muted); }
+.tag { font: 700 11px var(--body); letter-spacing: 0.05em; text-transform: uppercase; color: var(--gold); background: var(--gold-bg); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 1px; }
+table.calls { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.calls th, table.calls td { text-align: left; padding: 5px 4px; border-top: 1px solid var(--rule); vertical-align: top; }
+table.calls th { font-weight: 600; color: var(--muted); font-size: 12px; border-top: 0; }
+table.calls td.m { font-weight: 600; white-space: nowrap; }
+.ok { color: var(--good); font-weight: 600; } .no { color: var(--bad); font-weight: 600; } .na { color: var(--muted); }
+.note { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+
+.breakouts { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.bo { background: var(--card); border: 1px solid var(--rule); border-left: 4px solid var(--team, var(--gold)); border-radius: 8px; padding: 10px 12px; }
+.bo .who { font-weight: 600; font-size: 15px; }
+.bo .who small { font: 500 12px var(--body); color: var(--muted); margin-left: 4px; }
+.bo .big { font: 700 24px var(--display); line-height: 1.1; }
+.bo .big small { font: 400 12px var(--body); color: var(--muted); margin-left: 4px; }
+.bo .ln { font-size: 13px; } .bo .why { font-size: 12px; color: var(--muted); }
+
+.games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.game { padding: 12px 14px; }
+.game .score .side img, .game .score .side .mono { width: 30px; height: 30px; }
+.game .score .side .nm { font-size: 17px; }
+.game .pts { font-size: 28px; }
+.game .pts .dash { font-size: 18px; }
+.game .rank { font: 600 11px var(--body); color: var(--muted); display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.game .rank b { color: var(--ink); }
+details { margin-top: 8px; border-top: 1px solid var(--rule); padding-top: 6px; }
+summary { cursor: pointer; font: 600 13px var(--body); color: var(--accent); list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "+ "; } details[open] summary::before { content: "− "; }
+details .cols { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 8px; }
+.callline { font-size: 13px; margin-top: 6px; }
+.season-list { display: grid; gap: 0; }
+.season-list .row { padding: 8px 0; border-top: 1px solid var(--rule); }
+.season-list .row:first-child { border-top: 0; }
+.season-list .top { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 10px; color: inherit; text-decoration: none; align-items: baseline; }
+.season-list .top:hover .g { color: var(--accent); }
+.season-list .w { font: 600 12px var(--body); color: var(--muted); }
+.season-list .g { font-weight: 600; }
+.season-list .e { font: 600 12px var(--body); color: var(--gold); text-align: right; }
+.season-list .links { margin: 4px 0 0 80px; border-top: 0; padding-top: 0; }
+.links { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.links span { color: var(--muted); }
+.links a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.links a:hover { text-decoration: underline; }
+@media (max-width: 560px) { .season-list .links { margin-left: 0; } .season-list .top { grid-template-columns: 60px minmax(0, 1fr); } .season-list .e { grid-column: 2; text-align: left; } }
+.empty { padding: 40px 0; color: var(--muted); }
+footer { color: var(--muted); font-size: 12px; padding-block: 16px 32px; }
+footer details { max-width: 75ch; border-top: 0; margin: 0; padding: 0; }
+footer details p { margin: 6px 0 0; }
+footer a { color: inherit; }
+[hidden] { display: none !important; }
+
+@media (max-width: 860px) {
+  .cols { grid-template-columns: minmax(0, 1fr); }
+  .games { grid-template-columns: minmax(0, 1fr); }
+  .tally { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .brand { width: 100%; }
+  .score { gap: 6px; }
+  .side { gap: 6px; }
+  .side .nm, .game .score .side .nm { font-size: 14px; }
+  .side img, .side .mono, .game .score .side img, .game .score .side .mono { width: 28px; height: 28px; font-size: 11px; }
+  .pts, .game .pts { font-size: 26px; }
+  .pts .dash, .game .pts .dash { font-size: 16px; padding: 0 3px; }
+}
+/* Phones: the four views on one row. */
+@media (max-width: 560px) { nav.views { width: 100%; flex-wrap: nowrap; } nav.views a { flex: 1 1 auto; text-align: center; padding: 6px 6px; font-size: 12px; white-space: nowrap; } }
+</style>
+</head>
+<body>
+
+<div class="bar"><div class="wrap">
+  <a class="brand" href="./" title="Pick your team">Bears <b>Opponent</b> Scout</a>
+  <nav class="views" aria-label="Views"><a href="recap.html" aria-current="page">Game recap</a><a href="bets.html">Betting trends</a><a href="scout.html">Live scouting</a><a href="archive.html">Archive</a></nav>
+  <label class="ctl" for="week">Week <select id="week"></select></label>
+</div></div>
+
+<main class="wrap" id="app"><p class="empty">Loading the recap…</p></main>
+
+<footer class="wrap">
+  <details><summary>How to read this page</summary><p>Every game played this season, one week at a time. The <b>game of the week</b> is the week's most thrilling game. The pick rewards things happening, not just a close score: fireworks (3 per touchdown, 1.25 per 20+ yard play and 1.5 more at 50+, 1.5 per takeaway, 3 more for a defensive or return touchdown, up to 45), clutch scores (12.5 for each go-ahead or tying score in the last 5 minutes or overtime, up to 20), a comeback (1.25 per point of the winner's biggest deficit, up to 20), seesaw (3 per lead change, up to 10), star turns (5 per breakout game in it, up to 15) and overtime (5), minus dead air (2 per punt past 6, up to 20). <b>Big moments</b> are each game's four plays that swung the win chance the most (nflverse's win probability with the betting line; scrimmage plays and field goals, 5 points or more), credited to the team they helped. A <b>breakout</b> is 100+ scrimmage yards (or 300+ passing) that is at least 50 (75) over the player's average since the start of last season and more than any game he had in that time. <b>My model</b> is W2: it picks whichever side it gives over 50%. From Week 10 it is the call locked at kickoff; earlier weeks are a backfill, run after the fact on pregame data, and marked. The market is the closing spread and total. Yards and player lines come from the play-by-play, so they can differ a little from the box score.</p></details>
+  <p id="foot-meta"></p>
+</footer>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const state = { data: null, locked: new Map(), teams: new Map(), week: null, weekFiles: new Map() };
+  const team = t => state.teams.get(t) || { team: t, nick: t, name: t, color: "#5c6577" };
+  const nick = t => team(t).nick || t;
+  const pct = p => `${Math.round(100 * p)}%`;
+  const logo = t => {
+    const x = team(t), mono = `<span class="mono" style="background:${esc(x.color || "#5c6577")}">${esc(t)}</span>`;
+    return x.logo ? `<img src="${esc(x.logo)}" alt="" loading="lazy" onerror="this.outerHTML=this.dataset.mono" data-mono="${esc(mono)}">` : mono;
+  };
+  const day = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  const weekGames = w => state.data.games.filter(g => g.week === w).sort((a, b) => a.week_rank - b.week_rank);
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + "s")}`;
+
+  // My model's (W2's) pregame call: the one locked at kickoff when it was (Week 10 on).
+  function calls(g) {
+    const L = state.locked.get(g.game_id);
+    const w2 = L && L.w2_home_win != null ? L.w2_home_win : g.w2_home_win;
+    return { w2, w2_backfill: !(L && L.w2_home_win != null) && g.w2_backfill };
+  }
+  const pickOf = p => p == null ? null : p > 0.5 ? "home" : p < 0.5 ? "away" : null;
+  function grade(g, p) {           // true / false / null (tie or no call)
+    const side = pickOf(p);
+    if (!side || !g.winner) return null;
+    return g[side] === g.winner;
+  }
+  function marketFav(g) { return g.home_line == null || g.home_line === 0 ? null : g.home_line < 0 ? g.home : g.away; }
+
+  function chipList(g) {
+    const out = [];
+    if (g.late_scores >= 2) out.push([`${g.late_scores} go-ahead or tying scores in the last 5 minutes`, "hot"]);
+    else if (g.late_scores === 1) out.push(["Go-ahead or tying score in the last 5 minutes", "hot"]);
+    if (g.comeback >= 10 && g.winner) out.push([`${nick(g.winner)} came back from ${g.comeback} down`, "hot"]);
+    if (g.overtime) out.push(["Overtime", "hot"]);
+    if (g.touchdowns >= 8) out.push([`${g.touchdowns} touchdowns`, "hot"]);
+    if (g.non_offense_tds) out.push([g.non_offense_tds === 1 ? "Defensive or return TD" : `${g.non_offense_tds} defensive or return TDs`, "hot"]);
+    if (g.explosive_plays >= 12) out.push([`${g.explosive_plays} plays of 20+ yards`, ""]);
+    if (g.lead_changes >= 3) out.push([plural(g.lead_changes, "lead change"), ""]);
+    if (g.breakouts) out.push([plural(g.breakouts, "breakout game"), ""]);
+    if (g.margin === 0) out.push(["Tie", ""]);
+    else if (g.margin <= 3) out.push([`Decided by ${g.margin}`, ""]);
+    if (g.punts >= 11) out.push([`${g.punts} punts`, "cold"]);
+    if (g.winner && g.market_home_win != null) {
+      const wp = g.winner === g.home ? g.market_home_win : 1 - g.market_home_win;
+      if (wp < 0.4) out.push([`Upset: the market gave ${nick(g.winner)} ${pct(wp)}`, "upset"]);
+    }
+    return out;
+  }
+  function chipsFor(g) {
+    const out = chipList(g);
+    return out.length ? `<div class="chips">${out.map(([t, c]) => `<span class="chip ${c}">${esc(t)}</span>`).join("")}</div>` : "";
+  }
+
+  function scoreHtml(g) {
+    const hw = g.winner === g.home, aw = g.winner === g.away;
+    const side = (t, cls, rec) => `<div class="side ${cls}">${logo(t)}<span class="nm">${esc(nick(t))}<small>${rec}</small></span></div>`;
+    return `<div class="score">
+      ${side(g.away, "away", `${g.away_yards} yards`)}
+      <div><div class="pts"><span class="${hw ? "lose" : ""}">${g.away_score}</span><span class="dash">–</span><span class="${aw ? "lose" : ""}">${g.home_score}</span></div>
+        <div class="final">Final${g.overtime ? "/OT" : ""}</div></div>
+      ${side(g.home, "home", `${g.home_yards} yards`)}
+    </div>`;
+  }
+
+  function momentsHtml(g, n) {
+    const ms = (g.moments || []).filter(m => m.top !== false).slice(0, n);
+    if (!ms.length) return `<p class="note">No play swung the win chance 5 points or more.</p>`;
+    return ms.map(m => `<div class="moment"><div class="sw">+${Math.round(m.swing)}%<small>${esc(m.helped)}</small></div>
+      <div><div class="what">${esc(m.play)}</div><div class="when">${esc(nick(m.offense))} ball · ${esc(m.situation)}</div></div></div>`).join("");
+  }
+
+  function statLine(p) {
+    const parts = [];
+    if (p.pass_yards > 0 || p.leads.includes("passing")) parts.push(`${p.completions} completions, ${p.pass_yards} passing yards${p.pass_td ? `, ${plural(p.pass_td, "TD")}` : ""}`);
+    if (p.carries > 0 && (p.rush_yards >= 20 || p.leads.includes("rushing") || p.rush_td)) parts.push(`${plural(p.carries, "carry", "carries")}, ${p.rush_yards} rushing yards${p.rush_td ? `, ${plural(p.rush_td, "TD")}` : ""}`);
+    if (p.targets > 0 && (p.rec_yards >= 20 || p.leads.includes("receiving") || p.rec_td)) parts.push(`${p.receptions} catches, ${p.rec_yards} receiving yards${p.rec_td ? `, ${plural(p.rec_td, "TD")}` : ""}`);
+    return parts.join(" · ");
+  }
+  function breakoutWhy(p, season) {
+    const passing = p.pass_yards >= 300 && p.pass_yards >= p.avg_pass + 75 && p.pass_yards > p.best_pass;
+    if (!p.prior_games) return `His first game with a touch since the start of ${season - 1}.`;
+    return passing
+      ? `${p.pass_yards} passing yards, ${Math.round(p.pass_yards - p.avg_pass)} over his usual ${p.avg_pass}; his best since the start of ${season - 1} was ${p.best_pass}.`
+      : `${p.scrimmage_yards} scrimmage yards, ${Math.round(p.scrimmage_yards - p.avg_scrimmage)} over his usual ${p.avg_scrimmage}; his best since the start of ${season - 1} was ${p.best_scrimmage}.`;
+  }
+  // The game's leaders (the bigger of the two teams' leaders in each stat) and
+  // its breakouts; for one team, pass only that team's rows.
+  const STAT = { passing: "pass_yards", rushing: "rush_yards", receiving: "rec_yards" };
+  function playersHtml(g) {
+    const ps = g.players || [], rows = [];
+    for (const role of ["passing", "rushing", "receiving"]) {
+      const p = ps.filter(x => x.leads.includes(role)).sort((a, b) => b[STAT[role]] - a[STAT[role]])[0];
+      if (p && !rows.includes(p)) rows.push(p);
+    }
+    for (const p of ps) if (p.breakout && !rows.includes(p)) rows.push(p);
+    return rows.map(p => `<div class="plyr"><div class="who">${esc(p.name)}<span class="tm">${esc(p.team)}${p.position ? " " + esc(p.position) : ""}</span>${p.breakout ? `<span class="tag">Breakout</span>` : ""}</div>
+      <div class="ln">${esc(statLine(p))}</div>${p.breakout ? `<div class="why">${esc(breakoutWhy(p, state.data.season))}</div>` : ""}</div>`).join("");
+  }
+
+  function mark(ok) { return ok === true ? `<span class="ok">Right</span>` : ok === false ? `<span class="no">Wrong</span>` : `<span class="na">Tie</span>`; }
+  function callsHtml(g) {
+    const c = calls(g), rows = [];
+    const winPick = (p, label, note) => {
+      if (p == null) return;
+      const side = pickOf(p);
+      const t = side ? g[side] : null, chance = side === "away" ? 1 - p : p;
+      rows.push(`<tr><td class="m">${label}${note ? ` <span class="na">(${note})</span>` : ""}</td><td>${t ? `${esc(nick(t))} ${pct(chance)}` : "Toss-up"}</td><td>${t ? mark(grade(g, p)) : `<span class="na">No pick</span>`}</td></tr>`);
+    };
+    winPick(c.w2, "My model", c.w2_backfill ? "backfill" : "");
+    const fav = marketFav(g);
+    if (fav) {
+      const ok = g.winner ? fav === g.winner : null;
+      rows.push(`<tr><td class="m">Market</td><td>${esc(nick(fav))} by ${Math.abs(g.home_line)}</td><td>${mark(ok)}</td></tr>`);
+    }
+    const homeMargin = g.home_score - g.away_score, total = g.home_score + g.away_score;
+    const bits = [];
+    if (g.w2_home_margin != null) {
+      const t = g.w2_home_margin >= 0 ? g.home : g.away;
+      bits.push(`My model had ${nick(t)} by ${Math.abs(g.w2_home_margin).toFixed(1)}${g.w2_total != null ? ` and ${g.w2_total.toFixed(1)} points` : ""}`);
+    }
+    if (g.home_line != null) {
+      const ats = homeMargin + g.home_line;
+      bits.push(ats === 0 ? "the spread pushed" : `${nick(ats > 0 ? g.home : g.away)} covered`);
+    }
+    if (g.total_line != null) bits.push(total === g.total_line ? `the total (${g.total_line}) pushed` : `${total > g.total_line ? "over" : "under"} ${g.total_line} with ${total} points`);
+    return `<table class="calls"><thead><tr><th>Before kickoff</th><th>Picked</th><th>Result</th></tr></thead><tbody>${rows.join("")}</tbody></table>
+      ${bits.length ? `<p class="note">${esc(bits.join("; "))}.</p>` : ""}`;
+  }
+
+  // Where to read more: each side's graded scouting calls (archive), that
+  // week's live scouting page when its data is on the site, and the Bears
+  // one-pager for a Bears game.
+  function linksHtml(g) {
+    const wk = state.weekFiles.get(`${state.data.season}-${g.week}`);
+    const out = [];
+    for (const t of [g.away, g.home]) {
+      out.push(`<a href="archive.html#${esc(t)}-${g.week}">Key calls on the ${esc(nick(t))}</a>`);
+      if (wk) out.push(`<a href="scout.html?week=${encodeURIComponent(wk.file)}#${esc(t)}">${esc(nick(t))} scouting page</a>`);
+    }
+    if (wk && wk.focal_team && [g.away, g.home].includes(wk.focal_team) && [g.away, g.home].includes(wk.focal_opponent))
+      out.push(`<a href="reports/${state.data.season}-week${String(g.week).padStart(2, "0")}-${esc(wk.focal_opponent)}.html">${esc(nick(wk.focal_team))} one-pager</a>`);
+    return `<div class="links"><span>Scouting:</span>${out.join("")}</div>`;
+  }
+
+  // The visitor's team, when they picked one on the home page (or came with
+  // ?for=TEAM): how its game went this week. Nothing shows for anyone else.
+  const myTeam = (() => {
+    const q = (new URLSearchParams(location.search).get("for") || "").toUpperCase();
+    let saved = null; try { saved = localStorage.getItem("scout.myTeam"); } catch {}
+    const t = (q || saved || "").toUpperCase();
+    return /^[A-Z]{2,3}$/.test(t) ? t : null;
+  })();
+
+  function yourTeamHtml(games) {
+    if (!myTeam || !state.teams.has(myTeam)) return "";
+    const me = team(myTeam);
+    const played = state.data.games.filter(x => x.week <= state.week && (x.home === myTeam || x.away === myTeam));
+    const w = played.filter(x => x.winner === myTeam).length, t = played.filter(x => !x.winner).length, l = played.length - w - t;
+    const record = `${w}-${l}${t ? `-${t}` : ""}`;
+    const g = games.find(x => x.home === myTeam || x.away === myTeam);
+    const head = `<h2 class="sec">Your team<small>${esc(me.name)} · ${record} through Week ${state.week} · <a href="./" style="color:inherit">change</a></small></h2>`;
+    if (!g) return `${head}<div class="box mine" style="--team:${esc(me.color)}"><p class="muted" style="margin:0">The ${esc(nick(myTeam))} were on bye in Week ${state.week}.</p></div>`;
+    const opp = g.home === myTeam ? g.away : g.home;
+    const verdict = !g.winner ? "Tied" : g.winner === myTeam ? "Won" : "Lost";
+    const mine = (g.players || []).filter(p => p.team === myTeam);
+    const helped = (g.moments || []).filter(m => m.helped === myTeam && m.team_rank <= 3).map(m => ({ ...m, top: true }));
+    const c = calls(g), side = pickOf(c.w2), pickT = side ? g[side] : null;
+    const modelLine = pickT == null ? "" : `My model picked the ${nick(pickT)} (${pct(side === "away" ? 1 - c.w2 : c.w2)}): ${grade(g, c.w2) === true ? "right" : grade(g, c.w2) === false ? "wrong" : "a tie"}.`;
+    return `${head}<section class="box mine" style="--team:${esc(me.color)}">
+      <div class="rank"><span><b class="res ${verdict === "Won" ? "ok" : verdict === "Lost" ? "no" : "na"}">${verdict}</b> ${g.home === myTeam ? "vs" : "at"} the ${esc(nick(opp))} · ${esc(day(g.gameday))}</span><span>#${g.week_rank} of ${games.length} most thrilling this week</span></div>
+      ${scoreHtml(g)}${chipsFor(g)}
+      <div class="cols">
+        <div><h3>Moments that helped the ${esc(nick(myTeam))}</h3>${helped.length ? momentsHtml({ moments: helped }, 3) : `<p class="note">No play swung their chance 5 points or more.</p>`}</div>
+        <div><h3>${esc(nick(myTeam))} leaders and breakouts</h3>${mine.length ? playersHtml({ players: mine }) : `<p class="note">No leaders this week.</p>`}</div>
+        <div><h3>My model vs the result</h3>${callsHtml(g)}</div>
+      </div>${linksHtml(g)}</section>`;
+  }
+
+  function gotwHtml(g) {
+    return `<section class="box gotw"><span class="ribbon">★ Game of the week</span>
+      ${scoreHtml(g)}
+      <p class="muted" style="text-align:center;margin:6px 0 0">${esc(day(g.gameday))} · ${esc(team(g.home).name)} home</p>
+      ${chipsFor(g)}
+      <div class="cols">
+        <div><h3>Big moments</h3>${momentsHtml(g, 4)}</div>
+        <div><h3>Leaders and breakouts</h3>${playersHtml(g)}</div>
+        <div><h3>My model vs the result</h3>${callsHtml(g)}</div>
+      </div>${linksHtml(g)}</section>`;
+  }
+
+  function gameHtml(g, n) {
+    return `<article class="box game" id="g-${esc(g.game_id)}">
+      <div class="rank"><span>#${g.week_rank} of ${n} · ${esc(day(g.gameday))}</span></div>
+      ${scoreHtml(g)}${chipsFor(g)}
+      <div style="margin-top:8px">${momentsHtml(g, 2)}</div>
+      <details><summary>All moments, leaders, and my model's call</summary>
+        <div class="cols"><div><h3>Big moments</h3>${momentsHtml(g, 4)}</div>
+        <div><h3>Leaders and breakouts</h3>${playersHtml(g)}</div>
+        <div><h3>My model vs the result</h3>${callsHtml(g)}</div></div>
+        ${linksHtml(g)}
+      </details></article>`;
+  }
+
+  function breakoutsHtml(games) {
+    const list = games.flatMap(g => (g.players || []).filter(p => p.breakout).map(p => ({ p, g })))
+      .sort((a, b) => (b.p.breakout_over ?? 0) - (a.p.breakout_over ?? 0));
+    if (!list.length) return `<p class="muted">No breakout games this week: nobody topped his best game since the start of last season by the rule below.</p>`;
+    return `<div class="breakouts">${list.map(({ p, g }) => {
+      const opp = p.team === g.home ? g.away : g.home;
+      const passing = p.pass_yards >= 300 && p.pass_yards >= p.avg_pass + 75 && p.pass_yards > p.best_pass;
+      return `<div class="bo" style="--team:${esc(team(p.team).color)}">
+        <div class="who">${esc(p.name)}<small>${esc(p.team)}${p.position ? " " + esc(p.position) : ""} vs ${esc(opp)}</small></div>
+        <div class="big">${passing ? p.pass_yards : p.scrimmage_yards}<small>${passing ? "passing" : "scrimmage"} yards</small></div>
+        <div class="ln">${esc(statLine(p))}</div><div class="why">${esc(breakoutWhy(p, state.data.season))}</div></div>`;
+    }).join("")}</div>`;
+  }
+
+  function tallyHtml(games) {
+    const done = games.filter(g => g.winner);
+    const t = f => { const r = done.map(f).filter(x => x !== null); return [r.filter(Boolean).length, r.length]; };
+    const [w2R, w2N] = t(g => calls(g).w2 == null ? null : grade(g, calls(g).w2));
+    const [mR, mN] = t(g => { const f = marketFav(g); return f ? f === g.winner : null; });
+    let upset = null;
+    for (const g of done) {
+      if (g.market_home_win == null) continue;
+      const wp = g.winner === g.home ? g.market_home_win : 1 - g.market_home_win;
+      if (!upset || wp < upset.wp) upset = { g, wp };
+    }
+    const tile = (t, v, n, l) => `<div class="tile"><div class="t">${t}</div><div class="v">${v}${n != null ? `<small> of ${n}</small>` : ""}</div>${l ? `<div class="l">${l}</div>` : ""}</div>`;
+    return `<div class="tally">
+      ${tile("Market favorites", mR, mN, "won their game")}
+      ${tile("My model's picks", w2R, w2N, "picked the winner")}
+      ${upset && upset.wp < 0.5 ? tile("Biggest upset", esc(nick(upset.g.winner)), null, `The market gave them ${pct(upset.wp)}`) : tile("Biggest upset", "—", null, "No upsets")}
+    </div>`;
+  }
+
+  function seasonHtml() {
+    const tops = state.data.games.filter(g => g.game_of_week).sort((a, b) => b.week - a.week);
+    return `<div class="box season-list">${tops.map(g => {
+      const [w, l] = g.home_score >= g.away_score ? [g.home, g.away] : [g.away, g.home];
+      const [ws, ls] = g.home_score >= g.away_score ? [g.home_score, g.away_score] : [g.away_score, g.home_score];
+      return `<div class="row"><a class="top" href="#${g.week}"><span class="w">Week ${g.week}</span><span class="g">${esc(nick(w))} ${ws}, ${esc(nick(l))} ${ls}${g.overtime ? " (OT)" : ""}${g.margin === 0 ? " · tie" : ""}</span><span class="e">${esc((chipList(g)[0] || [""])[0])}</span></a>${linksHtml(g)}</div>`;
+    }).join("")}</div>`;
+  }
+
+  function render() {
+    const games = weekGames(state.week);
+    if (!games.length) { $("app").innerHTML = `<p class="empty">No games recapped for Week ${state.week} yet.</p>`; return; }
+    const days = [...new Set(games.map(g => g.gameday))].sort();
+    const range = days.length > 1 ? `${day(days[0])} to ${day(days[days.length - 1])}` : day(days[0]);
+    const label = games[0].game_type && games[0].game_type !== "REG" ? ({ WC: "Wild Card", DIV: "Divisional", CON: "Conference", SB: "Super Bowl" }[games[0].game_type] || games[0].game_type) : `Week ${state.week}`;
+    $("app").innerHTML = `
+      <header class="top"><h1>${esc(label)} recap</h1><div class="muted">${plural(games.length, "game")} · ${esc(range)}</div></header>
+      ${tallyHtml(games)}
+      ${yourTeamHtml(games)}
+      <h2 class="sec">Game of the week</h2>${gotwHtml(games[0])}
+      <h2 class="sec">Breakout players</h2>${breakoutsHtml(games)}
+      <h2 class="sec">Every game<small>most thrilling first</small></h2>
+      <div class="games">${games.map(g => gameHtml(g, games.length)).join("")}</div>
+      <h2 class="sec">Games of the week so far</h2>${seasonHtml()}`;
+  }
+
+  function pick(week) {
+    const weeks = [...new Set(state.data.games.map(g => g.week))];
+    state.week = weeks.includes(week) ? week : Math.max(...weeks);
+    $("week").value = state.week;
+    if (location.hash !== `#${state.week}`) history.replaceState(null, "", `#${state.week}`);
+    render();
+    window.scrollTo({ top: 0 });
+  }
+
+  async function init() {
+    try {
+      const idx = await (await fetch("data/index.json", { cache: "no-cache" })).json().catch(() => null);
+      for (const w of idx?.weeks || []) state.weekFiles.set(`${w.season}-${w.week}`, w);
+      const season = idx?.weeks?.[0]?.season ?? new Date().getFullYear() - (new Date().getMonth() < 6 ? 1 : 0);
+      state.data = await (await fetch(`data/recap-${season}.json`, { cache: "no-cache" })).json();
+      try {
+        const p = await (await fetch(`data/predictions-${state.data.season}.json`, { cache: "no-cache" })).json();
+        for (const g of p.games || []) state.locked.set(g.game_id, g);
+      } catch { /* locked calls are optional: the rebuilt ones still show */ }
+    } catch (e) {
+      $("app").innerHTML = `<p class="empty">The recap didn't load. <a href="scout.html">Open the live scouting page</a>.</p>`;
+      return;
+    }
+    for (const t of state.data.teams || []) state.teams.set(t.team, t);
+    const weeks = [...new Set(state.data.games.map(g => g.week))].sort((a, b) => b - a);
+    $("week").innerHTML = weeks.map(w => {
+      const top = state.data.games.find(g => g.week === w && g.game_of_week);
+      return `<option value="${w}">Week ${w}${top ? ` · ${esc(top.away)} at ${esc(top.home)}` : ""}</option>`;
+    }).join("");
+    $("week").addEventListener("change", e => pick(+e.target.value));
+    window.addEventListener("hashchange", () => pick(+location.hash.slice(1)));
+    $("foot-meta").textContent = `Updated ${state.data.updated} · Data: nflverse play-by-play.`;
+    pick(+location.hash.slice(1) || null);
+  }
+  init();
+})();
+</script>
+</body>
+</html>

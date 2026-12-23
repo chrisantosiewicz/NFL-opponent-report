@@ -57,6 +57,7 @@ export_report_card_locks(con, run_date)
 # Chiefs-Bills had locked calls but nothing graded for five days).
 if (isTRUE(arg("update", FALSE))) {
   export_report_cards(con, nflreadr::most_recent_season())
+  export_recap(con, nflreadr::most_recent_season())
   week <- find_update_week(con, run_date)
   # Also the league's current week when the focal team is on bye that week.
   weeks <- unique(rbind(week, find_league_week(con, run_date)))
@@ -107,6 +108,7 @@ if (nrow(league) == 1 && (league$season != games$season[1] || league$week != gam
 }
 export_site_data(con, games$season[1], games$week[1], team)
 export_report_cards(con, games$season[1])
+export_recap(con, games$season[1])
 export_predictions(con, games$season[1], games$week[1], run_date)
 
 # Every game in the live page's week (the league's current week), for the
