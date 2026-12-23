@@ -14,7 +14,7 @@
 :root {
   --paper: #f6f7f9; --card: #ffffff; --ink: #141a26; --muted: #5c6577; --rule: #dde1e8;
   --accent: #c83803; --good: #1d7a46; --good-bg: #e3f4ea; --bad: #b42318; --bad-bg: #fde8e6;
-  --none: #5c6577; --none-bg: #eceef2; --gold: #9a6a00; --gold-bg: #fff4d6;
+  --none: #5c6577; --none-bg: #eceef2; --gold: #7f5700; --gold-bg: #fff4d6;
   --s1: #c83803; --s2: #1f5fa8; --s3: #7a3fb0; --s4: #1d7a46; --s5: #9a6a00; --s6: #0f7c86; --cold: #3d6f99; --cold-bg: #e5eef6;
   --display: "Saira Condensed", "Arial Narrow", Arial, sans-serif;
   --body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
@@ -99,7 +99,7 @@ h2.sec small { font: 400 13px var(--body); letter-spacing: 0; text-transform: no
 .plyr .who .tm { font: 600 11px var(--body); color: var(--muted); margin-left: 4px; }
 .plyr .ln { font-size: 13px; }
 .plyr .why { font-size: 12px; color: var(--muted); }
-.tag { font: 700 10px var(--body); letter-spacing: 0.05em; text-transform: uppercase; color: var(--gold); background: var(--gold-bg); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 1px; }
+.tag { font: 700 11px var(--body); letter-spacing: 0.05em; text-transform: uppercase; color: var(--gold); background: var(--gold-bg); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 1px; }
 table.calls { width: 100%; border-collapse: collapse; font-size: 13px; }
 table.calls th, table.calls td { text-align: left; padding: 5px 4px; border-top: 1px solid var(--rule); vertical-align: top; }
 table.calls th { font-weight: 600; color: var(--muted); font-size: 12px; border-top: 0; }
@@ -145,6 +145,8 @@ details .cols { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 8p
 @media (max-width: 560px) { .season-list .links { margin-left: 0; } .season-list .top { grid-template-columns: 60px minmax(0, 1fr); } .season-list .e { grid-column: 2; text-align: left; } }
 .empty { padding: 40px 0; color: var(--muted); }
 footer { color: var(--muted); font-size: 12px; padding-block: 16px 32px; }
+footer details { max-width: 75ch; border-top: 0; margin: 0; padding: 0; }
+footer details p { margin: 6px 0 0; }
 footer a { color: inherit; }
 [hidden] { display: none !important; }
 
@@ -158,7 +160,7 @@ footer a { color: inherit; }
   .score { gap: 6px; }
   .side { gap: 6px; }
   .side .nm, .game .score .side .nm { font-size: 14px; }
-  .side img, .side .mono, .game .score .side img, .game .score .side .mono { width: 26px; height: 26px; font-size: 10px; }
+  .side img, .side .mono, .game .score .side img, .game .score .side .mono { width: 28px; height: 28px; font-size: 11px; }
   .pts, .game .pts { font-size: 26px; }
   .pts .dash, .game .pts .dash { font-size: 16px; padding: 0 3px; }
 }
@@ -177,7 +179,7 @@ footer a { color: inherit; }
 <main class="wrap" id="app"><p class="empty">Loading the recap…</p></main>
 
 <footer class="wrap">
-  <p><strong>How to read this.</strong> Every game played this season, one week at a time. The <b>game of the week</b> is the week's most thrilling game. The pick rewards things happening, not just a close score: fireworks (3 per touchdown, 1.25 per 20+ yard play and 1.5 more at 50+, 1.5 per takeaway, 3 more for a defensive or return touchdown, up to 45), clutch scores (12.5 for each go-ahead or tying score in the last 5 minutes or overtime, up to 20), a comeback (1.25 per point of the winner's biggest deficit, up to 20), seesaw (3 per lead change, up to 10), star turns (5 per breakout game in it, up to 15) and overtime (5), minus dead air (2 per punt past 6, up to 20). <b>Big moments</b> are each game's four plays that swung the win chance the most (nflverse's win probability with the betting line; scrimmage plays and field goals, 5 points or more), credited to the team they helped. A <b>breakout</b> is 100+ scrimmage yards (or 300+ passing) that is at least 50 (75) over the player's average since the start of last season and more than any game he had in that time. <b>My model</b> is W2: it picks whichever side it gives over 50%. From Week 10 it is the call locked at kickoff; earlier weeks are a backfill, run after the fact on pregame data, and marked. The market is the closing spread and total. Yards and player lines come from the play-by-play, so they can differ a little from the box score.</p>
+  <details><summary>How to read this page</summary><p>Every game played this season, one week at a time. The <b>game of the week</b> is the week's most thrilling game. The pick rewards things happening, not just a close score: fireworks (3 per touchdown, 1.25 per 20+ yard play and 1.5 more at 50+, 1.5 per takeaway, 3 more for a defensive or return touchdown, up to 45), clutch scores (12.5 for each go-ahead or tying score in the last 5 minutes or overtime, up to 20), a comeback (1.25 per point of the winner's biggest deficit, up to 20), seesaw (3 per lead change, up to 10), star turns (5 per breakout game in it, up to 15) and overtime (5), minus dead air (2 per punt past 6, up to 20). <b>Big moments</b> are each game's four plays that swung the win chance the most (nflverse's win probability with the betting line; scrimmage plays and field goals, 5 points or more), credited to the team they helped. A <b>breakout</b> is 100+ scrimmage yards (or 300+ passing) that is at least 50 (75) over the player's average since the start of last season and more than any game he had in that time. <b>My model</b> is W2: it picks whichever side it gives over 50%. From Week 10 it is the call locked at kickoff; earlier weeks are a backfill, run after the fact on pregame data, and marked. The market is the closing spread and total. Yards and player lines come from the play-by-play, so they can differ a little from the box score.</p></details>
   <p id="foot-meta"></p>
 </footer>
 
