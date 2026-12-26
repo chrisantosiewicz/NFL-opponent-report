@@ -35,6 +35,7 @@ teams <- dbGetQuery(con, "SELECT * FROM dim_team")
 opp_name   <- teams$team_name[teams$team == opp_team]
 focal_name <- teams$team_nick[teams$team == params$focal_team]
 opp_color  <- teams$color_primary[teams$team == opp_team]
+focal_nick_of <- function(t) teams$team_nick[teams$team == t]
 
 # Everything known before this week, for every team (league context).
 league <- dbGetQuery(con, "
@@ -75,24 +76,32 @@ if (!has_current) {
     ORDER BY t.priority", params = list(season - 1L, opp_team))
 }
 
-# One line of betting context from the Predictions tab: the lines and the
-# model's win % (Elo, 33_game_predictions.sql) for the focal team.
+# One line of betting context from the Predictions tab: the line, W2's win %
+# (38_w2_predictions.sql, shown first on the site), Elo's (33_game_predictions.sql)
+# and the market's, all for the focal team.
 pred <- dbGetQuery(con, "
-  SELECT home_team, home_line, total_line, model_home_win, market_home_win, model_version
-  FROM game_predictions
-  WHERE season = ? AND week = ? AND ? IN (home_team, away_team) AND ? IN (home_team, away_team)",
+  SELECT p.home_team, p.home_line, p.total_line, p.model_home_win, p.market_home_win,
+         w.w2_home_win
+  FROM game_predictions p
+  LEFT JOIN w2_predictions w ON w.season = p.season AND w.week = p.week
+   AND w.home_team = p.home_team AND w.away_team = p.away_team
+  WHERE p.season = ? AND p.week = ? AND ? IN (p.home_team, p.away_team) AND ? IN (p.home_team, p.away_team)",
   params = list(season, week, opp_team, params$focal_team))
-pred_line <- if (nrow(pred) == 1 && !is.na(pred$model_home_win)) {
+pred_line <- if (nrow(pred) == 1) {
   focal_home <- pred$home_team == params$focal_team
-  p_model  <- if (focal_home) pred$model_home_win else 1 - pred$model_home_win
-  p_market <- if (is.na(pred$market_home_win)) NA else if (focal_home) pred$market_home_win else 1 - pred$market_home_win
-  line     <- if (is.na(pred$home_line)) NA else if (focal_home) pred$home_line else -pred$home_line
-  paste0(
-    if (!is.na(line)) sprintf("Line: %s %s · O/U %s · ", params$focal_team,
-                              if (line == 0) "PK" else sprintf("%+g", line), format(pred$total_line)) else "",
-    sprintf("Model estimate (%s): %s %d%% to win", pred$model_version, params$focal_team, round(100 * p_model)),
-    if (!is.na(p_market)) sprintf(" (market %d%%)", round(100 * p_market)) else "",
-    ". Not betting advice.")
+  side <- function(p) if (is.na(p)) NA else if (focal_home) p else 1 - p
+  pct  <- function(p) sprintf("%d%%", round(100 * p))
+  line <- if (is.na(pred$home_line)) NA else if (focal_home) pred$home_line else -pred$home_line
+  chances <- c(
+    if (!is.na(side(pred$w2_home_win))) paste("W2", pct(side(pred$w2_home_win))),
+    if (!is.na(side(pred$model_home_win))) paste("Elo", pct(side(pred$model_home_win))),
+    if (!is.na(side(pred$market_home_win))) paste("market", pct(side(pred$market_home_win))))
+  parts <- c(
+    if (!is.na(line)) line_phrase(line, focal_nick_of(params$focal_team), focal_nick_of(opp_team)),
+    if (!is.na(pred$total_line)) paste("total", format(pred$total_line)),
+    if (length(chances) > 0) sprintf("%s win chance: %s", focal_nick_of(params$focal_team),
+                                     paste(chances, collapse = ", ")))
+  if (length(parts) > 0) paste0(paste(parts, collapse = " &middot; "), ". Not betting advice.") else ""
 } else ""
 
 dbDisconnect(con, shutdown = TRUE)
@@ -130,6 +139,24 @@ metric_row <- function(sit, met) {
   row
 }
 
+# The 5-second strip: what kind of offense, how good, biggest threat.
+ed_proe <- pick("early_down", "proe")
+identity <- if (is.na(ed_proe$pctile)) "Not enough plays yet" else
+  if (ed_proe$pctile >= 0.75) "Pass-first" else if (ed_proe$pctile <= 0.25) "Run-first" else "Balanced"
+overall <- pick("all_neutral", "epa_play")
+
+key <- c("early_down", "third_short", "third_long", "red_zone", "two_minute", "trailing_8plus")
+e <- do.call(rbind, lapply(key, function(s) do.call(rbind, lapply(c("epa_pass", "epa_run"), function(m) {
+  r <- pick(s, m)
+  data.frame(situation = s, metric = m, value = r$value, league_avg = r$league_avg,
+             n = r$n, rank = r$league_rank)
+}))))
+e$vs_avg <- e$value - e$league_avg
+ok <- e[!is.na(e$vs_avg) & e$n >= MIN_N, ]
+best <- if (nrow(ok) > 0) ok[which.max(ok$vs_avg), ] else NULL
+threat <- if (is.null(best)) NULL else
+  sprintf("%s %s", ifelse(best$metric == "epa_pass", "Passes", "Runs"), SITUATION_PHRASES[[best$situation]])
+
 html_table <- function(df) {
   knitr::kable(df, format = "html", escape = FALSE, row.names = FALSE,
                table.attr = 'class="report-table"')
@@ -146,9 +173,24 @@ game_date <- format(as.Date(params$gameday), "%a %b %e, %Y")
 ::: {.header}
 [`r opp_name` offense]{.team}
 [Scouting report for the `r focal_name` · `r season` Week `r week` · `r matchup`, `r game_date`]{.sub}
-`r if (nzchar(pred_line)) paste0("[", pred_line, "]{.asof}") else ""`
-[`r if (has_current) sprintf("Data through Week %d (%d games). Only games before this week are used. Ranks are among all 32 teams.", through_week, games_played) else sprintf("No %d games yet: figures below are from the %d season.", season, season - 1)`]{.asof}
+[`r paste(c(if (nzchar(pred_line)) pred_line, if (has_current) sprintf("%d games through Week %d; ranks out of 32.", games_played, through_week) else sprintf("No %d games yet: figures below are from the %d season.", season, season - 1)), collapse = " ")`]{.asof}
 :::
+
+```{r tiles, results="asis"}
+tile <- function(label, main, extra) sprintf('<div class="tile"><span class="label">%s</span><span class="main">%s</span>%s</div>', label, main, extra)
+cat('<div class="tiles">',
+  tile("What they are", if (is.na(ed_proe$pctile)) identity else paste(identity, "on early downs"),
+       rank_bar(ed_proe$pctile, "run", "pass")),
+  tile("How good", if (is.na(overall$pctile)) efficiency_word(NA) else
+         sprintf("%s, %s of 32", efficiency_word(overall$pctile), ordinal(overall$league_rank)),
+       rank_bar(overall$pctile, "worst", "best", efficiency_tone(overall$pctile))),
+  tile("Biggest threat", if (is.null(threat)) "No clear standout yet" else threat,
+       if (is.null(best)) "" else sprintf('<span class="note">%s EPA per play (league %s)</span>',
+         fmt_value(best$value, "epa_play"), fmt_value(best$league_avg, "epa_play"))),
+  '</div>',
+  '<p class="key"><strong>EPA</strong>: points a play adds vs. an average play (above 0 helps the offense). <strong>Passes vs. expected</strong>: their pass rate minus an average team\'s in the same spot.</p>',
+  sep = "")
+```
 
 ::: {.trades}
 ```{r trades, results="asis"}
@@ -173,11 +215,11 @@ if (nrow(things) == 0) {
 ::: {.panel}
 ```{r early-title, results="asis"}
 ed <- pick("early_down", "proe")
-title <- if (is.na(ed$pctile)) "Early downs" else if (ed$pctile >= 0.75) {
-  "Early downs: pass-first, throws more than the situation calls for"
+title <- if (is.na(ed$pctile)) "1st and 2nd down" else if (ed$pctile >= 0.75) {
+  sprintf("1st and 2nd down: they lean pass (%s)", rank_phrase(ed$league_rank, ed$league_teams, "proe"))
 } else if (ed$pctile <= 0.25) {
-  "Early downs: run-first, runs more than the situation calls for"
-} else "Early downs: close to the league's expected pass rate"
+  sprintf("1st and 2nd down: they lean run (%s)", rank_phrase(ed$league_rank, ed$league_teams, "proe"))
+} else "1st and 2nd down: balanced, close to what the situation calls for"
 cat("### ", title, "\n")
 ```
 ```{r early-table, results="asis"}
@@ -203,7 +245,7 @@ title <- if (is.null(t1)) "3rd down by distance (samples still small)" else
 }
 cat("### ", title, "\n")
 ```
-```{r third-chart, fig.width=3.7, fig.height=1.5}
+```{r third-chart, fig.width=3.7, fig.height=1.3}
 d <- do.call(rbind, lapply(third, function(s) do.call(rbind, lapply(c("pass_rate", "shotgun_rate"), function(m) {
   r <- pick(s, m)
   data.frame(situation = SITUATION_LABELS[[s]], metric = METRIC_LABELS[[m]],
@@ -267,7 +309,17 @@ title <- if (games_played <= 4) {
   "Tendency shifts: not enough games yet (last 4 = whole season)"
 } else if (n_flags == 0) {
   "Tendency shifts: no big changes in the last 4 games"
-} else sprintf("Tendency shifts: %d change%s in the last 4 games", n_flags, if (n_flags > 1) "s" else "")
+} else {
+  f <- shifts[shifts$flag, ]
+  up <- f$diff > 0
+  words <- ifelse(f$metric == "pass_rate", ifelse(up, "more passes", "more runs"),
+           ifelse(f$metric == "proe", ifelse(up, "passing more than expected", "running more than expected"),
+           ifelse(f$metric == "shotgun_rate", ifelse(up, "more shotgun", "more under center"),
+                  ifelse(up, "more efficient", "less efficient"))))
+  said <- paste(words, SITUATION_PHRASES[f$situation])
+  sprintf("Last 4 games: %s%s", paste(utils::head(said, 2), collapse = ", "),
+          if (length(said) > 2) sprintf(" (+%d more)", length(said) - 2) else "")
+}
 cat("### ", title, "\n")
 if (games_played > 4) {
   tab <- data.frame(
@@ -281,7 +333,7 @@ if (games_played > 4) {
                                    sprintf("%+.0f pts", 100 * shifts$diff))),
                     ifelse(grepl("^epa", shifts$metric), sprintf("%+.2f", shifts$diff),
                            sprintf("%+.0f pts", 100 * shifts$diff))),
-    `Plays (last 4)` = fmt_n(shifts$n_last4),
+    `Plays` = fmt_n(shifts$n_last4),
     check.names = FALSE)
   html_table(tab)
 }
@@ -290,21 +342,11 @@ if (games_played > 4) {
 
 ::: {.panel .wide}
 ```{r epa-title, results="asis"}
-key <- c("early_down", "third_short", "third_long", "red_zone", "two_minute", "trailing_8plus")
-e <- do.call(rbind, lapply(key, function(s) do.call(rbind, lapply(c("epa_pass", "epa_run"), function(m) {
-  r <- pick(s, m)
-  data.frame(situation = s, metric = m, value = r$value, league_avg = r$league_avg,
-             n = r$n, rank = r$league_rank)
-}))))
-e$vs_avg <- e$value - e$league_avg
-ok <- e[!is.na(e$vs_avg) & e$n >= MIN_N, ]
-title <- if (nrow(ok) == 0) "EPA by play type in key situations" else {
-  best <- ok[which.max(ok$vs_avg), ]
-  sprintf("Most dangerous: %s %s (%s EPA per play vs. %s league)",
+title <- if (is.null(best)) "EPA by play type in key situations" else
+  sprintf("Their best weapon: %s %s (%s EPA per play, league %s)",
           ifelse(best$metric == "epa_pass", "passes", "runs"),
           SITUATION_PHRASES[[best$situation]],
           fmt_value(best$value, "epa_play"), fmt_value(best$league_avg, "epa_play"))
-}
 cat("### ", title, "\n")
 ```
 ```{r epa-chart, fig.width=7.4, fig.height=1.6}
@@ -327,8 +369,20 @@ ggplot(e, aes(y = label)) +
 :::
 
 ::: {.footer}
-**How to read this.** Pass rate counts sacks and scrambles as passes. *Pass rate over expected* compares their pass rate with what an average team calls in the same down, distance, field position, score and time (nflverse `xpass` model). EPA = expected points added; above 0 is good for the offense. Early downs, 3rd down, red zone and "all neutral" use only plays when the offense's win probability was 5–95%. The 2-minute and trailing-by-8+ splits use every play. Numbers marked <span class="small-n">*</span> are under 30 plays: treat them as a hint, not a tendency. Shift = last 4 games differ from the season by 5+ points (0.10 EPA) on 30+ plays. Roster changes lists in-season trades (nflverse trade feed plus a hand-kept list) and other moves seen in weekly rosters; a regular (starting QB, 15%+ of targets, 30%+ of carries, or 60%+ of snaps before the move) is marked ⚠.
+**How to read this.** Pass rate counts sacks and scrambles as passes. *Passes vs. expected* (pass rate over expected) uses the nflverse `xpass` model for what an average team calls in the same spot. Early downs, 3rd down, red zone and "all neutral" use only plays when the offense's win probability was 5–95%. The 2-minute and trailing-by-8+ splits use every play. Numbers marked <span class="small-n">*</span> (grey) are under 30 plays: treat them as a hint, not a tendency. Shift = last 4 games differ from the season by 5+ points (0.10 EPA) on 30+ plays. Roster changes lists in-season trades (nflverse trade feed plus a hand-kept list) and other moves seen in weekly rosters; a regular (starting QB, 15%+ of targets, 30%+ of carries, or 60%+ of snaps before the move) is marked ⚠.`r stale_feed_note(trade_feed, as.Date(params$gameday))`
 Data: [nflverse](https://github.com/nflverse) play-by-play (nflfastR / nflreadr), openly licensed. Built by Chris Antosiewicz · [source](https://github.com/chrisantosiewicz/nfl-opponent-report).
 :::
 
 :::
+
+```{=html}
+<script>
+// Fit to one printed page: a busy week (a long roster table, wrapped titles)
+// can run past letter height, so shrink the page just enough when printing.
+document.addEventListener("DOMContentLoaded", function () {
+  var r = document.querySelector(".report");
+  var h = r.getBoundingClientRect().height;
+  if (h > 1050) document.documentElement.style.setProperty("--fit", (1050 / h).toFixed(3));
+});
+</script>
+```

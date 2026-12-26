@@ -6,7 +6,7 @@ body { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 11px; line-h
 .header { border-bottom: 3px solid var(--team-color); padding-bottom: 6px; margin-bottom: 8px; }
 .header .team { display: block; font-size: 22px; font-weight: 700; color: var(--team-color); }
 .header .sub { display: block; font-size: 12px; font-weight: 600; }
-.header .asof { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }
+.header .asof { display: block; font-size: 9.5px; color: var(--muted); margin-top: 2px; }
 h3 { font-size: 12px; margin: 0 0 4px 0; line-height: 1.25; }
 .things { background: #f5f6f8; border-left: 4px solid var(--team-color); padding: 6px 10px; margin-bottom: 8px; }
 .things ol { margin: 2px 0 0 0; padding-left: 18px; }
@@ -30,14 +30,26 @@ h3 { font-size: 12px; margin: 0 0 4px 0; line-height: 1.25; }
 .report-table th { text-align: left; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--rule); padding: 1px 4px 1px 0; }
 .report-table td { padding: 1px 4px 1px 0; border-bottom: 1px solid #f0f0f0; }
 .report-table td:not(:first-child) { white-space: nowrap; }
-.small-n { color: #b3261e; }
+.small-n { color: #9aa0a6; }
 .shift { color: var(--team-color); }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
+.tile { border: 1.5px solid var(--team-color); border-radius: 6px; padding: 4px 9px 5px; background: color-mix(in srgb, var(--team-color) 6%, #ffffff); min-width: 0; }
+.tile .label { display: block; font-size: 9px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.tile .main { display: block; font-size: 13px; font-weight: 700; line-height: 1.2; margin: 0 0 2px; }
+.tile .note { display: block; font-size: 10px; color: var(--muted); }
+.rankbar { display: flex; align-items: center; gap: 5px; font-size: 9px; color: var(--muted); }
+.rankbar .track { position: relative; flex: 1; height: 3px; background: #dadce0; border-radius: 2px; }
+.rankbar .dot { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--team-color); }
+.rankbar .dot.good { background: #1e8e3e; }
+.rankbar .dot.bad { background: #c5221f; }
+.key { font-size: 9px; color: var(--muted); margin: 0 0 5px; }
+.oneline { margin: 0 0 6px; font-size: 10px; }
 .footer { margin-top: 8px; border-top: 1px solid var(--rule); padding-top: 5px; font-size: 8.5px; color: var(--muted); }
 .footer p { margin: 2px 0; }
 a { color: inherit; }
 @media (max-width: 640px) {
-  .grid { grid-template-columns: 1fr; }
+  .grid, .tiles { grid-template-columns: 1fr; }
   .report { padding: 16px; }
 }
 @page { size: letter; margin: 0; }
-@media print { .report { padding: 0.3in 0.35in; } }
+@media print { .report { padding: 0.3in 0.35in; zoom: var(--fit, 1); } }

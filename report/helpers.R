@@ -24,10 +24,22 @@ SITUATION_PHRASES <- c(
   all_neutral    = "on neutral downs"
 )
 
+# "On early downs, ..." at the start of a sentence
+SITUATION_LEADS <- c(
+  early_down     = "On early downs",
+  third_short    = "On 3rd & 1-3",
+  third_medium   = "On 3rd & 4-6",
+  third_long     = "On 3rd & 7+",
+  red_zone       = "In the red zone",
+  two_minute     = "In the 2-minute drill",
+  trailing_8plus = "Down 8 or more",
+  all_neutral    = "On neutral downs"
+)
+
 METRIC_LABELS <- c(
   pass_rate    = "Pass rate",
-  proe         = "Pass rate over expected",
-  shotgun_rate = "Shotgun rate",
+  proe         = "Passes vs. expected",
+  shotgun_rate = "In shotgun",
   epa_play     = "EPA per play",
   epa_pass     = "EPA per dropback",
   epa_run      = "EPA per run"
@@ -67,28 +79,68 @@ rank_phrase <- function(rank, teams, metric) {
   word <- switch(metric,
     pass_rate = if (high) "most pass-heavy" else "most run-heavy",
     proe = if (high) "most pass-heavy vs. expected" else "most run-heavy vs. expected",
-    shotgun_rate = if (high) "most shotgun" else "most under center",
+    shotgun_rate = if (high) "most shotgun" else "least shotgun",
     epa_play = if (high) "most efficient offense" else "least efficient offense",
     epa_pass = if (high) "most efficient passing game" else "least efficient passing game",
     epa_run  = if (high) "most efficient running game" else "least efficient running game")
   if (pos == 1) paste0("the NFL's ", word) else paste0(ordinal(pos), "-", word)
 }
 
-# One sentence per "3 things to know" row.
+# One plain sentence per "3 things to know" row: what they do, how unusual it
+# is, and what it means for the defense. The last part is a fixed phrase per
+# metric and direction, so it never says more than the number does.
 three_things_sentence <- function(row) {
-  sit <- SITUATION_LABELS[[row$situation]]
+  lead <- SITUATION_LEADS[[row$situation]]
   val <- fmt_value(row$value, row$metric)
   avg <- fmt_value(row$league_avg, row$metric)
+  high <- row$league_rank <= row$league_teams / 2
   what <- switch(row$metric,
-    pass_rate    = sprintf("%s pass rate (league avg %s)", val, avg),
-    proe         = sprintf("%s pass rate over expected", val),
-    shotgun_rate = sprintf("%s in shotgun (league avg %s)", val, avg),
-    epa_play     = sprintf("%s EPA per play (league avg %s)", val, avg),
-    epa_pass     = sprintf("%s EPA per dropback (league avg %s)", val, avg),
-    epa_run      = sprintf("%s EPA per run (league avg %s)", val, avg))
-  sprintf("<strong>%s:</strong> %s, %s. <span class=\"n\">%d plays</span>",
-          sit, rank_phrase(row$league_rank, row$league_teams, row$metric), what,
+    pass_rate    = sprintf("they throw %s of the time", val),
+    proe         = sprintf("they pass %.0f pts %s than expected",
+                           abs(100 * row$value), if (row$value >= 0) "more" else "less"),
+    shotgun_rate = sprintf("they line up in shotgun %s of the time", val),
+    epa_play     = sprintf("they gain %s EPA per play", val),
+    epa_pass     = sprintf("their passes gain %s EPA per dropback", val),
+    epa_run      = sprintf("their runs gain %s EPA per carry", val))
+  vs <- if (row$metric == "proe") "" else sprintf(" (league %s)", avg)
+  why <- switch(row$metric,
+    pass_rate    = if (high) "Expect a pass." else "Expect a run.",
+    proe         = if (high) "Expect a pass." else "Expect a run.",
+    shotgun_rate = if (high) "Shotgun doesn't tip a pass." else "Under center is common here.",
+    "")  # EPA: the rank words already say strength or weakness
+  sprintf("<strong>%s, %s</strong>, %s%s.%s <span class=\"n\">%d plays</span>",
+          lead, what, rank_phrase(row$league_rank, row$league_teams, row$metric), vs,
+          if (nzchar(why)) paste0(" ", why) else "",
           as.integer(row$n))
+}
+
+# "Bears favored by 3.5" / "Packers favored by 2" / "Pick'em", from the focal
+# team's line in betting notation (favorite negative).
+line_phrase <- function(line, focal_nick, opp_nick) {
+  if (is.na(line)) return(NA_character_)
+  if (line == 0) return("Pick'em")
+  sprintf("%s favored by %g", if (line < 0) focal_nick else opp_nick, abs(line))
+}
+
+# A 1-32 rank as a small bar: a track from `left` to `right` with a dot at the
+# team's percentile (pctile 1 = highest value = right end). `tone` colors the
+# dot: "neutral" (team color) for tendencies, "good"/"bad" for efficiency.
+rank_bar <- function(pctile, left, right, tone = "neutral") {
+  if (is.na(pctile)) return("")
+  sprintf('<span class="rankbar"><span class="end">%s</span><span class="track"><span class="dot %s" style="left: %.0f%%;"></span></span><span class="end">%s</span></span>',
+          left, tone, 100 * pctile, right)
+}
+
+# Efficiency tone, on the same cut-offs as efficiency_word(): top quarter
+# good, bottom quarter bad, the middle neutral.
+efficiency_tone <- function(pctile) {
+  if (is.na(pctile)) "neutral" else if (pctile >= 0.75) "good" else if (pctile <= 0.25) "bad" else "neutral"
+}
+
+# One word for how good an offense is from its EPA percentile.
+efficiency_word <- function(pctile) {
+  if (is.na(pctile)) "Not enough plays" else if (pctile >= 0.75) "Above average" else
+    if (pctile <= 0.25) "Below average" else "About average"
 }
 
 # Tendency shift rule: last 4 games differ from season to date by at least
@@ -132,6 +184,27 @@ trades_panel <- function(moves, opp, focal, feed, gameday) {
   }
   if (nrow(key_focal) > 0) {
     title <- paste0(title, "; ", focal, " ", paste(move_phrase(key_focal, focal), collapse = ", "))
+  }
+  # Unless one of the opponent's regulars moved (then its numbers mix before
+  # and after, and the full table matters), the panel is one line.
+  if (nrow(key_opp) == 0) {
+    shown <- utils::head(moves[order(!moves$is_key, -as.numeric(as.Date(moves$trade_date))), ], 3)
+    side <- ifelse(shown$to_team == opp | shown$from_team == opp, opp, focal)
+    joined <- shown$to_team == side
+    items <- sprintf("%s %s %s%s %s, %s (%s)", side, ifelse(joined, "added", "lost"),
+                     ifelse(shown$is_key, paste0('<span class="key" title="regular before the move">', KEY_MARK, "</span> "), ""),
+                     ifelse(is.na(shown$position), "", shown$position), shown$player_name,
+                     ifelse(joined, paste("from", shown$from_team), paste("to", shown$to_team)),
+                     format(as.Date(shown$trade_date), "%b %e"))
+    lead <- if (any_opp) sprintf("no %s regulars moved", opp) else sprintf("none for %s", opp)
+    more <- nrow(moves) - nrow(shown)
+    text <- paste0("<strong>Roster changes:</strong> ", lead,
+                   if (nrow(shown) > 0) paste0(". ", paste(items, collapse = "; ")) else "",
+                   if (more > 0) sprintf("; %d more in the run log", more) else "", ".")
+    if (!isTRUE(as.logical(feed$feeds_ok))) {
+      text <- paste(text, '<span class="n">The trade or roster feed failed this run, so this may be incomplete.</span>')
+    }
+    return(sprintf('<p class="oneline">%s</p>', text))
   }
   out <- c(out, sprintf("<h3>%s</h3>", title))
 
@@ -187,13 +260,17 @@ trades_panel <- function(moves, opp, focal, feed, gameday) {
   notes <- character()
   if (hidden > 0) notes <- c(notes, sprintf("%d more move%s in the run log.", hidden, if (hidden > 1) "s" else ""))
   if (!isTRUE(as.logical(feed$feeds_ok))) notes <- c(notes, "The trade or roster feed failed this run, so this list may be incomplete.")
-  latest <- as.Date(feed$latest_feed_trade)
-  if (!is.na(latest) && gameday - latest > 30) {
-    notes <- c(notes, sprintf("nflverse's trade feed has nothing after %s; newer trades come from the hand-kept list and weekly rosters.",
-                              format(latest, "%b %e, %Y")))
-  }
   if (length(notes) > 0) out <- c(out, sprintf('<p class="n">%s</p>', paste(notes, collapse = " ")))
   paste(out, collapse = "\n")
+}
+
+# Footer sentence when nflverse's trade feed has gone quiet (over 30 days
+# before the game): newer trades then come only from the other two sources.
+stale_feed_note <- function(feed, gameday) {
+  latest <- as.Date(feed$latest_feed_trade)
+  if (is.na(latest) || gameday - latest <= 30) return("")
+  sprintf(" nflverse's trade feed has nothing after %s, so newer trades come from the hand-kept list and weekly rosters.",
+          format(latest, "%b %e, %Y"))
 }
 
 # "added G Quenton Nelson" / "lost WR Marvin Harrison Jr."
