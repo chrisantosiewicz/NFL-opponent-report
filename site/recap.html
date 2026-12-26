@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Game recap: every game played, one week at a time. The game of the week,
-   each game's big moments, leaders and breakout games, and what the models
+   each game's big moments, leaders and star performances, and what the models
    said before kickoff next to the result. Data: data/recap-<season>.json
    (sql/export/site_recap.sql), with locked calls from data/predictions-<season>.json. */
 :root {
@@ -179,7 +179,7 @@ footer a { color: inherit; }
 <main class="wrap" id="app"><p class="empty">Loading the recap…</p></main>
 
 <footer class="wrap">
-  <details><summary>How to read this page</summary><p>Every game played this season, one week at a time. The <b>game of the week</b> is the week's most thrilling game. The pick rewards things happening, not just a close score: fireworks (3 per touchdown, 1.25 per 20+ yard play and 1.5 more at 50+, 1.5 per takeaway, 3 more for a defensive or return touchdown, up to 45), clutch scores (12.5 for each go-ahead or tying score in the last 5 minutes or overtime, up to 20), a comeback (1.25 per point of the winner's biggest deficit, up to 20), seesaw (3 per lead change, up to 10), star turns (5 per breakout game in it, up to 15) and overtime (5), minus dead air (2 per punt past 6, up to 20). <b>Big moments</b> are each game's four plays that swung the win chance the most (nflverse's win probability with the betting line; scrimmage plays and field goals, 5 points or more), credited to the team they helped. A <b>breakout</b> is 100+ scrimmage yards (or 300+ passing) that is at least 50 (75) over the player's average since the start of last season and more than any game he had in that time. <b>My model</b> is W2: it picks whichever side it gives over 50%. From Week 10 it is the call locked at kickoff; earlier weeks are a backfill, run after the fact on pregame data, and marked. The market is the closing spread and total. Yards and player lines come from the play-by-play, so they can differ a little from the box score.</p></details>
+  <details><summary>How to read this page</summary><p>Every game played this season, one week at a time. The <b>game of the week</b> is the week's most thrilling game. The pick rewards things happening, not just a close score: fireworks (3 per touchdown, 1.25 per 20+ yard play and 1.5 more at 50+, 1.5 per takeaway, 3 more for a defensive or return touchdown, up to 45), clutch scores (12.5 for each go-ahead or tying score in the last 5 minutes or overtime, up to 20), a comeback (1.25 per point of the winner's biggest deficit, up to 20), seesaw (3 per lead change, up to 10), star turns (5 per star performance in it, up to 15) and overtime (5), minus dead air (2 per punt past 6, up to 20). <b>Big moments</b> are each game's four plays that swung the win chance the most (nflverse's win probability with the betting line; scrimmage plays and field goals, 5 points or more), credited to the team they helped. A <b>star performance</b> is 100+ scrimmage yards (or 300+ passing) that is at least 50 (75) over the player's average since the start of last season and more than any game he had in that time. <b>My model</b> is W2: it picks whichever side it gives over 50%. From Week 10 it is the call locked at kickoff; earlier weeks are a backfill, run after the fact on pregame data, and marked. The market is the closing spread and total. Yards and player lines come from the play-by-play, so they can differ a little from the box score.</p></details>
   <p id="foot-meta"></p>
 </footer>
 
@@ -223,7 +223,7 @@ footer a { color: inherit; }
     if (g.non_offense_tds) out.push([g.non_offense_tds === 1 ? "Defensive or return TD" : `${g.non_offense_tds} defensive or return TDs`, "hot"]);
     if (g.explosive_plays >= 12) out.push([`${g.explosive_plays} plays of 20+ yards`, ""]);
     if (g.lead_changes >= 3) out.push([plural(g.lead_changes, "lead change"), ""]);
-    if (g.breakouts) out.push([plural(g.breakouts, "breakout game"), ""]);
+    if (g.breakouts) out.push([plural(g.breakouts, "star performance"), ""]);
     if (g.margin === 0) out.push(["Tie", ""]);
     else if (g.margin <= 3) out.push([`Decided by ${g.margin}`, ""]);
     if (g.punts >= 11) out.push([`${g.punts} punts`, "cold"]);
@@ -280,7 +280,7 @@ footer a { color: inherit; }
       if (p && !rows.includes(p)) rows.push(p);
     }
     for (const p of ps) if (p.breakout && !rows.includes(p)) rows.push(p);
-    return rows.map(p => `<div class="plyr"><div class="who">${esc(p.name)}<span class="tm">${esc(p.team)}${p.position ? " " + esc(p.position) : ""}</span>${p.breakout ? `<span class="tag">Breakout</span>` : ""}</div>
+    return rows.map(p => `<div class="plyr"><div class="who">${esc(p.name)}<span class="tm">${esc(p.team)}${p.position ? " " + esc(p.position) : ""}</span>${p.breakout ? `<span class="tag">Star performance</span>` : ""}</div>
       <div class="ln">${esc(statLine(p))}</div>${p.breakout ? `<div class="why">${esc(breakoutWhy(p, state.data.season))}</div>` : ""}</div>`).join("");
   }
 
@@ -358,7 +358,7 @@ footer a { color: inherit; }
       ${scoreHtml(g)}${chipsFor(g)}
       <div class="cols">
         <div><h3>Moments that helped the ${esc(nick(myTeam))}</h3>${helped.length ? momentsHtml({ moments: helped }, 3) : `<p class="note">No play swung their chance 5 points or more.</p>`}</div>
-        <div><h3>${esc(nick(myTeam))} leaders and breakouts</h3>${mine.length ? playersHtml({ players: mine }) : `<p class="note">No leaders this week.</p>`}</div>
+        <div><h3>${esc(nick(myTeam))} leaders and star performances</h3>${mine.length ? playersHtml({ players: mine }) : `<p class="note">No leaders this week.</p>`}</div>
         <div><h3>My model vs the result</h3>${callsHtml(g)}</div>
       </div>${linksHtml(g)}</section>`;
   }
@@ -370,7 +370,7 @@ footer a { color: inherit; }
       ${chipsFor(g)}
       <div class="cols">
         <div><h3>Big moments</h3>${momentsHtml(g, 4)}</div>
-        <div><h3>Leaders and breakouts</h3>${playersHtml(g)}</div>
+        <div><h3>Leaders and star performances</h3>${playersHtml(g)}</div>
         <div><h3>My model vs the result</h3>${callsHtml(g)}</div>
       </div>${linksHtml(g)}</section>`;
   }
@@ -382,7 +382,7 @@ footer a { color: inherit; }
       <div style="margin-top:8px">${momentsHtml(g, 2)}</div>
       <details><summary>All moments, leaders, and my model's call</summary>
         <div class="cols"><div><h3>Big moments</h3>${momentsHtml(g, 4)}</div>
-        <div><h3>Leaders and breakouts</h3>${playersHtml(g)}</div>
+        <div><h3>Leaders and star performances</h3>${playersHtml(g)}</div>
         <div><h3>My model vs the result</h3>${callsHtml(g)}</div></div>
         ${linksHtml(g)}
       </details></article>`;
@@ -391,7 +391,7 @@ footer a { color: inherit; }
   function breakoutsHtml(games) {
     const list = games.flatMap(g => (g.players || []).filter(p => p.breakout).map(p => ({ p, g })))
       .sort((a, b) => (b.p.breakout_over ?? 0) - (a.p.breakout_over ?? 0));
-    if (!list.length) return `<p class="muted">No breakout games this week: nobody topped his best game since the start of last season by the rule below.</p>`;
+    if (!list.length) return `<p class="muted">No star performances this week: nobody topped his best game since the start of last season by the rule below.</p>`;
     return `<div class="breakouts">${list.map(({ p, g }) => {
       const opp = p.team === g.home ? g.away : g.home;
       const passing = p.pass_yards >= 300 && p.pass_yards >= p.avg_pass + 75 && p.pass_yards > p.best_pass;
@@ -441,7 +441,7 @@ footer a { color: inherit; }
       ${tallyHtml(games)}
       ${yourTeamHtml(games)}
       <h2 class="sec">Game of the week</h2>${gotwHtml(games[0])}
-      <h2 class="sec">Breakout players</h2>${breakoutsHtml(games)}
+      <h2 class="sec">Star performances</h2>${breakoutsHtml(games)}
       <h2 class="sec">Every game<small>most thrilling first</small></h2>
       <div class="games">${games.map(g => gameHtml(g, games.length)).join("")}</div>
       <h2 class="sec">Games of the week so far</h2>${seasonHtml()}`;
