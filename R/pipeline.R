@@ -71,7 +71,12 @@ WEATHER_COLUMNS <- c("game_id", "time", "temp_f", "wind_mph", "gust_mph", "preci
 
 connect_db <- function(path = "data/nfl.duckdb", read_only = FALSE) {
   dir.create(dirname(path), showWarnings = FALSE, recursive = TRUE)
-  dbConnect(duckdb(), dbdir = path, read_only = read_only)
+  con <- dbConnect(duckdb(), dbdir = path, read_only = read_only)
+  # duckdb 2.0.0 crashes R when a query with current_date auto-loads its ICU
+  # extension, so load ICU first. (2.0.1 passed 2/2 runs without this.)
+  dbExecute(con, "INSTALL icu")
+  dbExecute(con, "LOAD icu")
+  con
 }
 
 # Pull nflverse data and write it to raw_* tables. Nothing is transformed here:
